@@ -35,6 +35,9 @@
   const browserVoiceSelect = document.getElementById("boardBrowserVoice");
   const ttsRateSelect = document.getElementById("boardTtsRate");
   const voiceTestButton = document.getElementById("boardVoiceTestButton");
+  const voiceSettingsButton = document.getElementById("boardVoiceSettingsButton");
+  const voiceSettingsDialog = document.getElementById("boardVoiceSettingsDialog");
+  const voiceSettingsClose = document.getElementById("boardVoiceSettingsClose");
   const SpeechRecognitionApi = window.SpeechRecognition || window.webkitSpeechRecognition;
   const voiceReplyStorageKey = "banquetBoard.voiceReplyEnabled";
   const ttsSettingsStorageKey = "banquetBoard.ttsSettings.v1";
@@ -61,6 +64,7 @@
   let activeEventContexts = loadActiveEventContexts();
   let settingAdvisorContext = loadSettingAdvisorContext();
   let conversationContext = loadConversationContext();
+  let lastSettingManualContext = null;
   const conversationAgent = window.erpConversationAgent.create({ storage: sessionStorage, storageKey: conversationContextKey, maxSteps: 4 });
   const erpTools = window.erpConversationAgent.createToolRegistry({
     findEvents: ({ text, event = null, queryType = "" }) => handleEventQuery(text, event, queryType),
@@ -100,6 +104,27 @@
     "event.items.aggregate": (args) => window.BANQUET_ERP_EVENT_ORDER_ANALYTICS?.aggregateEventOrderItems({ events, ...args }),
   });
   function actionResultValue(result) { if (!result?.ok) throw new Error(result?.message || "ERP 작업을 실행하지 못했습니다."); return result.requiresApproval ? result.proposal : result.data; }
+  function settingManualIntent(text) {
+    const compact = String(text || "").toLowerCase().replace(/\s+/g, "").replace(/[^0-9a-z가-힣]/g, "");
+    if (lastSettingManualContext?.manualId && /다른사진|추가사진|주의사항|방법|설명|다시보여/.test(compact)) return true;
+    if (/오늘|내일|어제|몇명|인원|몇시|일정|행사/.test(compact)) return false;
+    if (/스쿨식|라운드식|u자|t자|ㅁ자|몇열|몇줄|몇테이블|배치도|레이아웃/.test(compact)) return false;
+    return /세팅|준비|매뉴얼|방법|사진|어떻게/.test(compact);
+  }
+  function renderSettingManualCard(action) {
+    const images = Array.isArray(action.images) ? action.images : [];
+    const gallery = images.length ? `<div class="ai-setting-manual-gallery">${images.map((image) => `<button type="button" data-manual-image="${escapeHtml(image.url || "")}" aria-label="${escapeHtml(image.description || image.original_filename || action.title || "매뉴얼 이미지")}"><img src="${escapeHtml(image.url || "")}" alt="${escapeHtml(image.description || image.original_filename || action.title || "매뉴얼 이미지")}" loading="lazy"><small>${escapeHtml(image.description || image.original_filename || "")}</small></button>`).join("")}</div>` : "";
+    return `<article class="ai-setting-manual-card"><header><span>세팅 매뉴얼</span><strong>${escapeHtml(action.title || "매뉴얼")}</strong></header>${gallery}${action.precautions ? `<details><summary>주의사항</summary><p>${escapeHtml(action.precautions)}</p></details>` : ""}</article>`;
+  }
+  async function answerSettingManual(text) {
+    showTransientMessage("등록된 세팅 매뉴얼을 확인하고 있습니다…");
+    const response = await fetch(`${constants.supabaseConfig.url}/functions/v1/event-order-ai-chat`, { method: "POST", headers: { apikey: constants.supabaseConfig.anonKey, Authorization: `Bearer ${constants.supabaseConfig.anonKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ question: text, manualContext: lastSettingManualContext }) });
+    const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.message || "세팅 매뉴얼을 조회하지 못했습니다.");
+    if (body.manualContext?.manualId) lastSettingManualContext = body.manualContext;
+    const cards = (Array.isArray(body.uiActions) ? body.uiActions : []).filter((action) => action.type === "setting_manual_card").map(renderSettingManualCard).join("");
+    aiResult.innerHTML = `<p class="board-ai-status">${escapeHtml(body.answer || "등록된 세팅 매뉴얼이 없습니다.")}</p>${cards}`;
+    aiInput.value = ""; speakBoardReply(body.answer || ""); finishFieldAiAnswer();
+  }
   function plannerDateRange(value) {
     const today = board.getActualTodaySeoul();
     if (value === "tomorrow") return { start: window.erpConversationAgent.shiftDateKey(today, 1), end: window.erpConversationAgent.shiftDateKey(today, 1) };
@@ -1405,6 +1430,8 @@
   ttsRateSelect.addEventListener("change", () => saveTtsSettings({ ...ttsSettings, speed: Number(ttsRateSelect.value) || 0.96 }));
   browserVoiceSelect.addEventListener("change", () => { saveTtsSettings({ ...ttsSettings, browserVoiceName: browserVoiceSelect.value }); loadBrowserVoices(); });
   voiceTestButton.addEventListener("click", testBrowserVoice);
+  voiceSettingsButton?.addEventListener("click", () => voiceSettingsDialog?.showModal());
+  voiceSettingsClose?.addEventListener("click", () => voiceSettingsDialog?.close());
   loadBrowserVoices();
   speechSynthesisApi?.addEventListener?.("voiceschanged", loadBrowserVoices);
   visualCameraButton.addEventListener("click", async () => { aiPlusMenu.hidden = true; aiPlusButton.setAttribute("aria-expanded", "false"); try { await openVisualCamera(); } catch (error) { console.error("camera open failed", error); showMessage(error.name === "NotAllowedError" ? "카메라 권한이 필요합니다." : error.message || "카메라를 열지 못했습니다."); } });
@@ -1428,6 +1455,7 @@
   aiForm.addEventListener("submit", async (event) => {
     event.preventDefault(); const text = aiInput.value.trim(); if (!text && !selectedAssetImageFile) return;
     if (voiceConversationEnabled && /^(?:음성\s*꺼|대화\s*종료|그만\s*들을래|마이크\s*꺼|잠깐\s*멈춰)[.!\s]*$/i.test(text)) { setVoiceConversationEnabled(false); aiInput.value = ""; showMessage("음성 대화를 종료했습니다."); return; }
+    if (!selectedAssetImageFile && settingManualIntent(text)) { try { await answerSettingManual(text); } catch (error) { console.error("setting manual query failed", error); showMessage(error.message || "세팅 매뉴얼을 조회하지 못했습니다."); } return; }
     const analyticsAnswer = !selectedAssetImageFile ? answerEventOrderAnalytics(text) : null;
     if (analyticsAnswer) { showMessage(analyticsAnswer.text, true, analyticsAnswer.ttsText || analyticsAnswer.text); aiInput.value = ""; return; }
     briefingActionInProgress = true; const briefingAnswer = !selectedAssetImageFile ? board.dailyBriefingAnswer(text, events) : ""; briefingActionInProgress = false;
@@ -1498,6 +1526,7 @@
   });
   aiInput.addEventListener("input", resizeAiInput);
   aiResult.addEventListener("click", async (event) => {
+    const manualImage = event.target.closest("[data-manual-image]"); if (manualImage?.dataset.manualImage) { window.open(manualImage.dataset.manualImage, "_blank", "noopener"); return; }
     const briefingButton = event.target.closest("[data-briefing-action]");
     if (briefingButton) { briefingActionInProgress = true; const result = board.dailyBriefingAction(briefingButton.dataset.briefingAction, events); briefingActionInProgress = false; markMobileDailyBriefingSeen(); showBriefingResult(result.message, result.current); return; }
     if (event.target.closest("[data-tts-settings-cancel]")) { pendingTtsSettingsProposal = null; showMessage("음성 설정 변경을 취소했습니다."); return; }

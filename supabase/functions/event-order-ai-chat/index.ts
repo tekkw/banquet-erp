@@ -181,8 +181,9 @@ function manualScore(question: string, manual: Record<string, unknown>, category
   let score = 0;
   if (title && query.includes(title)) score += 120;
   if (category && query.includes(category)) score += 90;
+  if (category === "커피브레이크" && /커피|coffee/.test(query)) score += 90;
   keywords.forEach((keyword) => { if (keyword && query.includes(keyword)) score += 80; });
-  const words = [manual.title, categoryName, ...(Array.isArray(manual.keywords) ? manual.keywords : [])].flatMap((value) => String(value || "").split(/[\s,\/]+/)).map(normalizeManualText).filter((value) => value.length >= 2);
+  const words = [manual.title, categoryName, ...(Array.isArray(manual.keywords) ? manual.keywords : [])].flatMap((value) => String(value || "").split(/[\s,\/]+/)).map(normalizeManualText).filter((value) => value.length >= 3);
   words.forEach((word) => { if (query.includes(word)) score += 12; });
   if (!score) {
     const haystack = normalizeManualText([manual.title, manual.description, manual.instructions, ...(Array.isArray(manual.keywords) ? manual.keywords : [])].join(" "));
@@ -216,7 +217,13 @@ async function answerSettingManualQuestion(question: string, rawContext: unknown
   const categoryById = new Map(categories.map((row: Record<string, unknown>) => [String(row.id), String(row.name || "")]));
   let selected = manualContext?.manualId ? manuals.find((row: Record<string, unknown>) => String(row.id) === String(manualContext.manualId)) : null;
   if (!selected) {
-    const ranked = manuals.map((manual: Record<string, unknown>) => ({ manual, score: manualScore(question, manual, categoryById.get(String(manual.category_id)) || "") })).filter((row) => row.score > 0).sort((a, b) => b.score - a.score || String(b.manual.updated_at).localeCompare(String(a.manual.updated_at)));
+    const compact = normalizeManualText(question);
+    const explicitCategory = categories.find((row: Record<string, unknown>) => {
+      const name = normalizeManualText(row.name);
+      return name && (compact.includes(name) || (name === "커피브레이크" && /커피|coffee/.test(compact)));
+    });
+    const candidates = explicitCategory ? manuals.filter((manual: Record<string, unknown>) => String(manual.category_id) === String(explicitCategory.id)) : manuals;
+    const ranked = candidates.map((manual: Record<string, unknown>) => ({ manual, score: manualScore(question, manual, categoryById.get(String(manual.category_id)) || "") })).filter((row) => row.score > 0).sort((a, b) => b.score - a.score || String(b.manual.updated_at).localeCompare(String(a.manual.updated_at)));
     selected = ranked[0]?.manual || null;
     if (ranked.length > 1 && ranked[0].score === ranked[1].score) {
       return { answer: `${String(ranked[0].manual.title)}과 ${String(ranked[1].manual.title)} 중 어떤 매뉴얼을 확인할까요?`, manualChoices: ranked.slice(0, 5).map((row) => ({ id: row.manual.id, title: row.manual.title })) };

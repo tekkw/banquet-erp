@@ -32,7 +32,9 @@
     <p id="boardSyncStatus" class="board-sync-status">저장된 일정 확인 중</p>
     <section id="todayOperationBoard" class="operation-board" aria-label="운영보드"></section>
     <section id="boardAiPanel" class="board-ai-panel" aria-label="현장 AI 협업">
-      <div class="board-ai-voice-settings">
+      <dialog id="boardVoiceSettingsDialog" class="board-ai-voice-dialog">
+        <div class="board-ai-voice-dialog-header"><strong>음성 설정</strong><button id="boardVoiceSettingsClose" type="button" aria-label="음성 설정 닫기">×</button></div>
+        <div class="board-ai-voice-settings">
         <button id="boardVoiceReplyButton" type="button" aria-pressed="false">🔊 음성 답변 OFF</button>
         <label for="boardTtsQuality">음성 품질</label>
         <select id="boardTtsQuality">
@@ -49,7 +51,8 @@
         </select>
         <button id="boardVoiceTestButton" type="button">음성 테스트</button>
         <span id="boardVoiceReplyStatus" aria-live="polite" hidden></span>
-      </div>
+        </div>
+      </dialog>
       <div id="boardVisualCamera" class="board-visual-camera" hidden>
         <video id="boardVisualVideo" autoplay playsinline muted></video>
         <canvas id="boardVisualCanvas" hidden></canvas>
@@ -60,13 +63,6 @@
       </div>
       <div id="boardAiContext" class="board-ai-context" hidden><span id="boardAiContextText"></span><button id="boardAiContextClear" type="button" aria-label="최근 행사 및 세팅 컨텍스트 지우기">×</button></div>
       <div id="boardAiResult" class="board-ai-result" aria-live="polite"></div>
-      <div class="board-ai-quick-actions" aria-label="빠른 질문">
-        <button type="button" data-mobile-briefing-open>오늘 브리핑 <span data-mobile-ai-briefing-badge hidden>0</span></button>
-        <button type="button" data-board-ai-quick="오늘 끝나고 뭘 세팅해야 돼?">오늘 세팅</button>
-        <button type="button" data-board-ai-quick="다음 행사 알려줘">다음 행사</button>
-        <button type="button" data-board-ai-quick="현재 세팅 뭐야?">현재 세팅</button>
-        <button type="button" data-board-ai-quick="자산 찾아줘">자산 찾기</button>
-      </div>
       <span id="boardSpeechStatus" class="board-speech-status" aria-live="polite"></span>
       <form id="boardAiForm" class="board-ai-form">
         <div class="board-ai-plus-wrap">
@@ -78,7 +74,8 @@
         </div>
         <input id="boardAssetPhotoInput" type="file" accept="image/*" hidden>
         <textarea id="boardAiInput" rows="1" maxlength="300" placeholder="현장 AI에게 물어보기..." aria-label="현장 AI에게 물어보기"></textarea>
-        <button id="boardSpeechButton" class="board-field-ai-button" type="button" aria-label="음성 대화 켜기" aria-pressed="false">🎙 음성 OFF</button>
+        <button id="boardVoiceSettingsButton" class="board-ai-settings-button" type="button" aria-label="음성 답변 설정">⚙</button>
+        <button id="boardSpeechButton" class="board-field-ai-button" type="button" aria-label="음성 입력" aria-pressed="false">🎙 음성 OFF</button>
         <button class="board-ai-send-button" type="submit" aria-label="보내기">↑</button>
       </form>
     </section>
@@ -101,6 +98,6 @@
   <script src="../src/erpActionRegistry.js?v=multi-step-planner-v1"></script>
   <script src="../src/erpConversationAgent.js?v=planner-renderer-v2"></script>
   <script src="../src/eventOrderAnalytics.js?v=event-natural-query-plan-v1"></script>
-  <script src="../src/operationBoardPage.js?v=planner-renderer-v2"></script>
+  <script src="../src/operationBoardPage.js?v=setting-manual-unified-v1"></script>
 </body>
 </html>
