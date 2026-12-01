@@ -1438,7 +1438,7 @@
   aiPlusButton?.addEventListener("click", () => { const open = aiPlusMenu.hidden; aiPlusMenu.hidden = !open; aiPlusButton.setAttribute("aria-expanded", String(open)); });
   aiContextClearButton?.addEventListener("click", clearRecentEventSettingContext);
   document.querySelectorAll("[data-board-ai-quick]").forEach((button) => button.addEventListener("click", () => { aiInput.value = button.dataset.boardAiQuick; aiForm.requestSubmit(); }));
-  mobileBriefingButton.addEventListener("click", () => showMobileDailyBriefing(true));
+  mobileBriefingButton?.addEventListener("click", () => showMobileDailyBriefing(true));
   if (!SpeechRecognitionApi) { speechButton.disabled = true; speechButton.title = "이 브라우저에서는 음성 입력을 지원하지 않습니다."; setSpeechStatus("이 브라우저에서는 음성 입력을 지원하지 않습니다.", true); }
   else { setSpeechButtonState("idle"); speechButton.addEventListener("click", toggleSpeechRecognition); }
   visualCloseButton.addEventListener("click", closeVisualCamera);
