@@ -1342,9 +1342,8 @@
   }
   function updateMobileDailyBriefingBadge() {
     const count = board.buildProactiveAlerts(events)?.count || 0;
-    mobileBriefingBadge.textContent = String(count);
-    mobileBriefingBadge.hidden = count === 0;
-    mobileBriefingButton.setAttribute("aria-label", count ? `오늘 브리핑 · 미확인 ${count}건` : "오늘 브리핑");
+    if (mobileBriefingBadge) { mobileBriefingBadge.textContent = String(count); mobileBriefingBadge.hidden = count === 0; }
+    mobileBriefingButton?.setAttribute("aria-label", count ? `오늘 브리핑 · 미확인 ${count}건` : "오늘 브리핑");
   }
   function showTransientMessage(message) { aiResult.innerHTML = `<p class="board-ai-status">${escapeHtml(message)}</p>`; }
   function proposalSummary(proposal) {

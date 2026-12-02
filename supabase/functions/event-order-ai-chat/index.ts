@@ -223,9 +223,15 @@ async function answerSettingManualQuestion(question: string, rawContext: unknown
       return name && (compact.includes(name) || (name === "커피브레이크" && /커피|coffee/.test(compact)));
     });
     const candidates = explicitCategory ? manuals.filter((manual: Record<string, unknown>) => String(manual.category_id) === String(explicitCategory.id)) : manuals;
-    const ranked = candidates.map((manual: Record<string, unknown>) => ({ manual, score: manualScore(question, manual, categoryById.get(String(manual.category_id)) || "") })).filter((row) => row.score > 0).sort((a, b) => b.score - a.score || String(b.manual.updated_at).localeCompare(String(a.manual.updated_at)));
-    selected = ranked[0]?.manual || null;
-    if (ranked.length > 1 && ranked[0].score === ranked[1].score) {
+    const hasVariantQualifier = /\d+\s*명|이하|이상|미만|초과/.test(question);
+    if (explicitCategory && candidates.length > 1 && !hasVariantQualifier) selected = candidates[0] || null;
+    const qualifierCandidates = hasVariantQualifier ? candidates.filter((manual: Record<string, unknown>) => {
+      const title = normalizeManualText(manual.title);
+      return (question.match(/\d+\s*명/g) || []).some((token) => title.includes(normalizeManualText(token))) && (question.match(/이하|이상|미만|초과/g) || []).every((token) => title.includes(token));
+    }) : [];
+    const ranked = (qualifierCandidates.length ? qualifierCandidates : candidates).map((manual: Record<string, unknown>) => ({ manual, score: manualScore(question, manual, categoryById.get(String(manual.category_id)) || "") })).filter((row) => row.score > 0).sort((a, b) => b.score - a.score || String(b.manual.updated_at).localeCompare(String(a.manual.updated_at)));
+    selected ||= ranked[0]?.manual || null;
+    if (!selected && ranked.length > 1 && ranked[0].score === ranked[1].score) {
       return { answer: `${String(ranked[0].manual.title)}과 ${String(ranked[1].manual.title)} 중 어떤 매뉴얼을 확인할까요?`, manualChoices: ranked.slice(0, 5).map((row) => ({ id: row.manual.id, title: row.manual.title })) };
     }
   }
