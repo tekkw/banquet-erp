@@ -166,7 +166,8 @@ function normalizeManualText(value: unknown) {
 }
 
 function isSettingManualIntent(question: string, manualContext: Record<string, unknown> | null) {
-  if (manualContext?.manualId && /다른사진|추가사진|주의사항|방법|설명|다시보여/i.test(normalizeManualText(question))) return true;
+  const hasManualContext = Boolean(manualContext?.manualId || (Array.isArray(manualContext?.manualIds) && manualContext.manualIds.length));
+  if (hasManualContext && /다른사진|추가사진|주의사항|방법|설명|다시보여|첫번째|두번째|작은인원|큰인원|둘다|모두|이상|이하/i.test(normalizeManualText(question))) return true;
   const compact = normalizeManualText(question);
   if (/오늘|내일|어제|몇명|인원|몇시|일정|행사/.test(compact)) return false;
   if (/스쿨식|라운드식|u자|t자|ㅁ자|몇열|몇줄|몇테이블|배치도|레이아웃/.test(compact)) return false;
@@ -207,6 +208,53 @@ async function loadSettingManualFiles(manualId: string) {
   }).filter(Boolean);
 }
 
+function manualPeopleRule(manual: Record<string, unknown>) {
+  const applicability = manual.applicability && typeof manual.applicability === "object" ? manual.applicability as Record<string, unknown> : {};
+  const numberOrNull = (value: unknown) => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? null : Number(value);
+  let minPeople = numberOrNull(applicability.minPeople);
+  let maxPeople = numberOrNull(applicability.maxPeople);
+  let inferred = false;
+  const title = String(manual.title || "");
+  if (minPeople === null && maxPeople === null) {
+    const below = title.match(/(\d+)\s*명?\s*(?:이하|미만)/);
+    const above = title.match(/(\d+)\s*명?\s*(?:이상|초과)/);
+    if (below) { maxPeople = Number(below[1]) - (/미만/.test(below[0]) ? 1 : 0); inferred = true; }
+    if (above) { minPeople = Number(above[1]) + (/초과/.test(above[0]) ? 1 : 0); inferred = true; }
+  }
+  return { minPeople, maxPeople, inferred };
+}
+
+function manualPeopleLabel(manual: Record<string, unknown>) {
+  const { minPeople, maxPeople } = manualPeopleRule(manual);
+  if (minPeople !== null && maxPeople !== null) return `${minPeople}~${maxPeople}명`;
+  if (maxPeople !== null) return `${maxPeople}명 이하`;
+  if (minPeople !== null) return `${minPeople}명 이상`;
+  return "인원 조건 없음";
+}
+
+function peopleFromManualQuestion(question: string) {
+  const match = String(question || "").match(/(\d{1,4})\s*명/);
+  return match ? Number(match[1]) : null;
+}
+
+function manualAppliesToPeople(manual: Record<string, unknown>, people: number) {
+  const { minPeople, maxPeople } = manualPeopleRule(manual);
+  return (minPeople === null || people >= minPeople) && (maxPeople === null || people <= maxPeople);
+}
+
+async function buildSettingManualAction(manual: Record<string, unknown>) {
+  const files = await loadSettingManualFiles(String(manual.id));
+  const images = files.filter((file: any) => String(file.mime_type || "").startsWith("image/"));
+  const attachments = files.filter((file: any) => !String(file.mime_type || "").startsWith("image/"));
+  const rule = manualPeopleRule(manual);
+  return { type: "setting_manual_card", manualId: manual.id, title: manual.title, description: manual.description || "", instructions: manual.instructions || "", precautions: manual.precautions || "", minPeople: rule.minPeople, maxPeople: rule.maxPeople, peopleLabel: manualPeopleLabel(manual), images, attachments };
+}
+
+async function buildSettingManualChoiceAction(manuals: Record<string, unknown>[]) {
+  const actions = await Promise.all(manuals.map(buildSettingManualAction));
+  return { type: "setting_manual_choices", manualIds: manuals.map((manual) => manual.id), choices: actions.map((action) => ({ manualId: action.manualId, title: action.title, description: action.description || action.instructions, peopleLabel: action.peopleLabel, thumbnail: action.images[0] || null })) };
+}
+
 async function answerSettingManualQuestion(question: string, rawContext: unknown) {
   const manualContext = rawContext && typeof rawContext === "object" ? rawContext as Record<string, unknown> : null;
   if (!isSettingManualIntent(question, manualContext)) return null;
@@ -215,40 +263,53 @@ async function answerSettingManualQuestion(question: string, rawContext: unknown
     safeSupabaseSelect("setting_manual_categories", "select=id,name&is_active=eq.true&order=sort_order.asc,name.asc"),
   ]);
   const categoryById = new Map(categories.map((row: Record<string, unknown>) => [String(row.id), String(row.name || "")]));
-  let selected = manualContext?.manualId ? manuals.find((row: Record<string, unknown>) => String(row.id) === String(manualContext.manualId)) : null;
-  if (!selected) {
-    const compact = normalizeManualText(question);
+  const compact = normalizeManualText(question);
+  const contextIds = [...new Set([...(Array.isArray(manualContext?.selectedManualIds) ? manualContext.selectedManualIds : []), ...(Array.isArray(manualContext?.manualIds) ? manualContext.manualIds : []), manualContext?.manualId].map(String).filter(Boolean))];
+  const contextManuals = contextIds.map((id) => manuals.find((manual: Record<string, unknown>) => String(manual.id) === id)).filter(Boolean) as Record<string, unknown>[];
+  let selectedManuals: Record<string, unknown>[] = [];
+  if (Array.isArray(manualContext?.selectedManualIds) && manualContext.selectedManualIds.length) selectedManuals = contextManuals.filter((manual) => manualContext.selectedManualIds.map(String).includes(String(manual.id)));
+  else if (contextManuals.length && /둘다|모두|전부/.test(compact)) selectedManuals = contextManuals;
+  else if (contextManuals.length && /첫번째|1번|작은인원/.test(compact)) selectedManuals = [contextManuals.slice().sort((a, b) => Number(manualPeopleRule(a).maxPeople ?? Infinity) - Number(manualPeopleRule(b).maxPeople ?? Infinity))[0]];
+  else if (contextManuals.length && /두번째|2번|큰인원/.test(compact)) selectedManuals = [contextManuals.slice().sort((a, b) => Number(manualPeopleRule(b).minPeople ?? -Infinity) - Number(manualPeopleRule(a).minPeople ?? -Infinity))[0]];
+
+  if (!selectedManuals.length) {
     const explicitCategory = categories.find((row: Record<string, unknown>) => {
       const name = normalizeManualText(row.name);
       return name && (compact.includes(name) || (name === "커피브레이크" && /커피|coffee/.test(compact)));
     });
-    const candidates = explicitCategory ? manuals.filter((manual: Record<string, unknown>) => String(manual.category_id) === String(explicitCategory.id)) : manuals;
-    const hasVariantQualifier = /\d+\s*명|이하|이상|미만|초과/.test(question);
-    if (explicitCategory && candidates.length > 1 && !hasVariantQualifier) selected = candidates[0] || null;
-    const qualifierCandidates = hasVariantQualifier ? candidates.filter((manual: Record<string, unknown>) => {
-      const title = normalizeManualText(manual.title);
-      return (question.match(/\d+\s*명/g) || []).some((token) => title.includes(normalizeManualText(token))) && (question.match(/이하|이상|미만|초과/g) || []).every((token) => title.includes(token));
-    }) : [];
-    const ranked = (qualifierCandidates.length ? qualifierCandidates : candidates).map((manual: Record<string, unknown>) => ({ manual, score: manualScore(question, manual, categoryById.get(String(manual.category_id)) || "") })).filter((row) => row.score > 0).sort((a, b) => b.score - a.score || String(b.manual.updated_at).localeCompare(String(a.manual.updated_at)));
-    selected ||= ranked[0]?.manual || null;
-    if (!selected && ranked.length > 1 && ranked[0].score === ranked[1].score) {
-      return { answer: `${String(ranked[0].manual.title)}과 ${String(ranked[1].manual.title)} 중 어떤 매뉴얼을 확인할까요?`, manualChoices: ranked.slice(0, 5).map((row) => ({ id: row.manual.id, title: row.manual.title })) };
+    const ranked = manuals.map((manual: Record<string, unknown>) => ({ manual, score: manualScore(question, manual, categoryById.get(String(manual.category_id)) || "") })).filter((row) => row.score > 0).sort((a, b) => b.score - a.score || String(b.manual.updated_at).localeCompare(String(a.manual.updated_at)));
+    const topCategoryId = String(explicitCategory?.id || ranked[0]?.manual.category_id || "");
+    let candidates = ranked.filter((row) => String(row.manual.category_id) === topCategoryId && (explicitCategory || row.score >= Number(ranked[0]?.score || 0) - 20)).map((row) => row.manual);
+    if (!candidates.length) return { answer: "아직 등록된 세팅 매뉴얼이 없습니다." };
+    const people = peopleFromManualQuestion(question);
+    if (people !== null) {
+      const conditional = candidates.filter((manual) => { const rule = manualPeopleRule(manual); return rule.minPeople !== null || rule.maxPeople !== null; });
+      const applicable = conditional.filter((manual) => manualAppliesToPeople(manual, people));
+      if (conditional.length && !applicable.length) return { answer: `${people}명에 적용할 등록된 세팅 기준이 없습니다.`, manualContext: { manualIds: candidates.map((manual) => manual.id), categoryId: topCategoryId } };
+      candidates = applicable.length ? applicable : candidates;
     }
+    if (people === null && candidates.length > 1) {
+      const choiceAction = await buildSettingManualChoiceAction(candidates);
+      return { answer: `${String(explicitCategory?.name || categoryById.get(topCategoryId) || "해당 세팅")}은 조건에 따라 세팅 방법이 다릅니다.`, manualContext: { manualIds: candidates.map((manual) => manual.id), categoryId: topCategoryId, titles: candidates.map((manual) => manual.title) }, uiActions: [choiceAction] };
+    }
+    if (candidates.length > 1) {
+      const choiceAction = await buildSettingManualChoiceAction(candidates);
+      return { answer: "적용 가능한 매뉴얼이 여러 개입니다. 확인할 매뉴얼을 선택해주세요.", manualContext: { manualIds: candidates.map((manual) => manual.id), categoryId: topCategoryId, titles: candidates.map((manual) => manual.title) }, uiActions: [choiceAction] };
+    }
+    selectedManuals = candidates.slice(0, 1);
   }
-  if (!selected) return { answer: "아직 등록된 세팅 매뉴얼이 없습니다." };
-  const files = await loadSettingManualFiles(String(selected.id));
-  const images = files.filter((file: any) => String(file.mime_type || "").startsWith("image/"));
-  const attachments = files.filter((file: any) => !String(file.mime_type || "").startsWith("image/"));
-  const compact = normalizeManualText(question);
-  const answer = /주의사항/.test(compact)
-    ? String(selected.precautions || "등록된 주의사항이 없습니다.")
+  if (!selectedManuals.length) return { answer: "선택한 세팅 매뉴얼을 찾을 수 없습니다." };
+  const actions = await Promise.all(selectedManuals.map(buildSettingManualAction));
+  const first = selectedManuals[0];
+  const answer = selectedManuals.length > 1 ? `관련 매뉴얼 ${selectedManuals.length}개입니다.` : /주의사항/.test(compact)
+    ? String(first.precautions || "등록된 주의사항이 없습니다.")
     : /사진|이미지|다른사진|추가사진/.test(compact)
-      ? images.length ? `${String(selected.title)} 사진입니다.` : "등록된 매뉴얼 사진이 없습니다."
-      : String(selected.instructions || selected.description || (images.length ? "아래 등록된 사진과 같이 세팅하면 됩니다." : "등록된 설명이 없습니다."));
+      ? actions[0].images.length ? `${String(first.title)} 사진입니다.` : "등록된 매뉴얼 사진이 없습니다."
+      : String(first.instructions || first.description || (actions[0].images.length ? "아래 사진과 같이 세팅하면 됩니다." : "등록된 설명이 없습니다."));
   return {
     answer,
-    manualContext: { manualId: selected.id, title: selected.title },
-    uiActions: [{ type: "setting_manual_card", manualId: selected.id, title: selected.title, instructions: selected.instructions || "", precautions: selected.precautions || "", images, attachments }],
+    manualContext: { manualId: selectedManuals.length === 1 ? selectedManuals[0].id : null, manualIds: contextManuals.length ? contextManuals.map((manual) => manual.id) : selectedManuals.map((manual) => manual.id), titles: selectedManuals.map((manual) => manual.title) },
+    uiActions: actions,
   };
 }
 

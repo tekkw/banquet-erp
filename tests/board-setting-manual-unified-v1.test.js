@@ -21,7 +21,7 @@ assert(page.includes("settingManualIntent(text)"), "manual intent must run befor
 assert(page.indexOf("settingManualIntent(text)") < page.indexOf("answerEventOrderAnalytics(text)"), "manual query must precede event analytics fast path");
 assert(page.includes("/functions/v1/event-order-ai-chat"), "board must reuse the common Edge Function");
 assert(page.includes('action.type === "setting_manual_card"'), "board rich manual renderer missing");
-assert(page.includes("manualContext: lastSettingManualContext"), "manual follow-up context missing");
+assert(page.includes("contextOverride || lastSettingManualContext"), "manual follow-up context missing");
 assert(agent.includes("function isSettingManualQuestion") && agent.includes("isSettingManualQuestion,"), "shared manual intent classifier missing");
 assert(page.includes("erpConversationAgent.isSettingManualQuestion"), "board must reuse shared manual intent classification");
 assert(assistant.includes("const manualQuestion = window.erpConversationAgent.isSettingManualQuestion"), "PC/mobile ERP must bypass local event fast paths for manuals");
@@ -30,8 +30,8 @@ assert(css.includes("grid-template-columns: auto minmax(0,1fr) auto auto auto"),
 assert(css.includes("max-height: 112px") && css.includes("resize: none"), "auto-growing textarea bounds missing");
 assert(css.includes(".ai-setting-manual-gallery img") && css.includes("height: auto"), "responsive manual images missing");
 assert(edge.includes('category === "커피브레이크" && /커피|coffee/'), "coffee setup alias scoring missing");
-assert(edge.includes("const explicitCategory") && edge.includes("const candidates = explicitCategory"), "explicit unpublished categories must not fall back to another manual");
-assert(edge.includes("const hasVariantQualifier") && edge.includes("candidates[0]"), "generic category questions must use the latest published manual");
+assert(edge.includes("const explicitCategory") && edge.includes("topCategoryId"), "manual category isolation missing");
+assert(edge.includes("setting_manual_choices") && edge.includes("selectedManualIds"), "multiple manual selection flow missing");
 
 const context = { window: {} }; vm.runInNewContext(agent, context);
 const isManual = context.window.erpConversationAgent.isSettingManualQuestion;

@@ -53,7 +53,8 @@
   function hasRecentReference(text) { return /그럼|그\s*(?:행사|거|세팅)|이\s*행사|다음\s*세팅|이벤\s*오더에|해당\s*행사|아까\s*(?:거|것)|아까(?:\s*\S+){0,2}\s*행사|거기|그\s*곳/.test(String(text || "")); }
   function isSettingManualQuestion(text, manualContext = null) {
     const value = String(text || "").toLowerCase().replace(/\s+/g, "").replace(/[^0-9a-z가-힣]/g, "");
-    if (manualContext?.manualId && /다른사진|추가사진|주의사항|방법|설명|다시보여/.test(value)) return true;
+    const hasContext = Boolean(manualContext?.manualId || (Array.isArray(manualContext?.manualIds) && manualContext.manualIds.length));
+    if (hasContext && /다른사진|추가사진|주의사항|방법|설명|다시보여|둘다|모두|첫번째|두번째|작은인원|큰인원|이하|이상/.test(value)) return true;
     if (/오늘|내일|어제|몇명|인원|몇시|일정|행사/.test(value)) return false;
     if (/스쿨식|라운드식|u자|t자|ㅁ자|몇열|몇줄|몇테이블|배치도|레이아웃/.test(value)) return false;
     return /세팅|준비|매뉴얼|방법|사진|어떻게/.test(value);

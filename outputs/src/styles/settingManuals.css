@@ -42,6 +42,7 @@
 .setting-manual-file-editor > div > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .setting-manual-file-editor [data-removed="true"] { opacity: .45; text-decoration: line-through; }
 .setting-manual-form-error { min-height: 20px; padding: 0 18px; }
+.setting-manual-rule-suggestion { margin: -4px 0 4px; color: #9a6b13; font-size: 12px; }
 .setting-category-dialog [data-category-list] { display: grid; gap: 7px; padding: 16px; }
 .setting-category-dialog [data-category-id] { display: grid; grid-template-columns: 1fr 1.4fr 74px auto auto; gap: 6px; }
 .setting-manual-viewer { width: min(1000px,calc(100vw - 24px)); padding: 42px 12px 12px; border: 0; border-radius: 14px; background: #071522; }
@@ -55,6 +56,15 @@
 .ai-setting-manual-gallery img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: contain; background: #030b13; }
 .ai-setting-manual-gallery small { display: block; padding: 6px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ai-setting-manual-card details p { margin-top: 7px; white-space: pre-wrap; }
+.ai-setting-manual-choices { display: grid; gap: 10px; width: min(680px,100%); margin-top: 10px; }
+.ai-setting-manual-choices > button { display: grid; grid-template-columns: 56px minmax(0,1fr) auto; gap: 12px; align-items: center; width: 100%; min-width: 0; padding: 10px; border: 1px solid rgba(214,179,90,.35); border-radius: 13px; background: #102a40; color: #f4f7fa; text-align: left; cursor: pointer; }
+.ai-setting-manual-choices img { width: 56px; height: 48px; border-radius: 8px; object-fit: cover; }
+.ai-setting-manual-choices span { display: grid; gap: 3px; min-width: 0; }
+.ai-setting-manual-choices strong,.ai-setting-manual-choices small { overflow-wrap: anywhere; }
+.ai-setting-manual-choices small { color: #c9d4de; }
+.ai-setting-manual-choices > button.all { display: block; border-color: #d6b35a; color: #d6b35a; text-align: center; }
+.ai-setting-manual-choices.loading { opacity: .65; pointer-events: none; }
+.ai-setting-manual-selected { display: grid; gap: 10px; min-width: 0; }
 @media (max-width: 768px) {
   .setting-manual-page { padding: 14px 12px calc(84px + env(safe-area-inset-bottom)); }
   .setting-manual-header { align-items: stretch; flex-direction: column; }

@@ -110,15 +110,21 @@
   function renderSettingManualCard(action) {
     const images = Array.isArray(action.images) ? action.images : [];
     const gallery = images.length ? `<div class="ai-setting-manual-gallery">${images.map((image) => `<button type="button" data-manual-image="${escapeHtml(image.url || "")}" aria-label="${escapeHtml(image.description || image.original_filename || action.title || "매뉴얼 이미지")}"><img src="${escapeHtml(image.url || "")}" alt="${escapeHtml(image.description || image.original_filename || action.title || "매뉴얼 이미지")}" loading="lazy"><small>${escapeHtml(image.description || image.original_filename || "")}</small></button>`).join("")}</div>` : "";
-    return `<article class="ai-setting-manual-card"><header><span>세팅 매뉴얼</span><strong>${escapeHtml(action.title || "매뉴얼")}</strong></header>${gallery}${action.precautions ? `<details><summary>주의사항</summary><p>${escapeHtml(action.precautions)}</p></details>` : ""}</article>`;
+    return `<article class="ai-setting-manual-card"><header><span>세팅 매뉴얼${action.peopleLabel ? ` · ${escapeHtml(action.peopleLabel)}` : ""}</span><strong>${escapeHtml(action.title || "매뉴얼")}</strong></header>${action.description || action.instructions ? `<p>${escapeHtml(action.description || action.instructions)}</p>` : images.length ? `<p>아래 사진과 같이 세팅하면 됩니다.</p>` : ""}${gallery}${action.precautions ? `<details><summary>주의사항</summary><p>${escapeHtml(action.precautions)}</p></details>` : ""}</article>`;
   }
-  async function answerSettingManual(text) {
+  function renderSettingManualChoices(action) {
+    const choices = Array.isArray(action.choices) ? action.choices : [];
+    return `<article class="ai-setting-manual-choices">${choices.map((choice) => `<button type="button" data-manual-choice="${escapeHtml(choice.manualId || "")}">${choice.thumbnail?.url ? `<img src="${escapeHtml(choice.thumbnail.url)}" alt="" loading="lazy">` : ""}<span><strong>${escapeHtml(choice.title || "매뉴얼")}</strong><small>${escapeHtml(choice.peopleLabel || choice.description || "상세 보기")}</small></span><b aria-hidden="true">›</b></button>`).join("")}<button type="button" class="all" data-manual-choice-all>모두 보기</button></article>`;
+  }
+  async function answerSettingManual(text, contextOverride = null) {
     showTransientMessage("등록된 세팅 매뉴얼을 확인하고 있습니다…");
-    const response = await fetch(`${constants.supabaseConfig.url}/functions/v1/event-order-ai-chat`, { method: "POST", headers: { apikey: constants.supabaseConfig.anonKey, Authorization: `Bearer ${constants.supabaseConfig.anonKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ question: text, manualContext: lastSettingManualContext }) });
+    const response = await fetch(`${constants.supabaseConfig.url}/functions/v1/event-order-ai-chat`, { method: "POST", headers: { apikey: constants.supabaseConfig.anonKey, Authorization: `Bearer ${constants.supabaseConfig.anonKey}`, "Content-Type": "application/json" }, body: JSON.stringify({ question: text, manualContext: contextOverride || lastSettingManualContext }) });
     const body = await response.json().catch(() => ({})); if (!response.ok) throw new Error(body.message || "세팅 매뉴얼을 조회하지 못했습니다.");
-    if (body.manualContext?.manualId) lastSettingManualContext = body.manualContext;
-    const cards = (Array.isArray(body.uiActions) ? body.uiActions : []).filter((action) => action.type === "setting_manual_card").map(renderSettingManualCard).join("");
+    if (body.manualContext?.manualId || body.manualContext?.manualIds?.length) lastSettingManualContext = body.manualContext;
+    const cards = (Array.isArray(body.uiActions) ? body.uiActions : []).map((action) => action.type === "setting_manual_card" ? renderSettingManualCard(action) : action.type === "setting_manual_choices" ? renderSettingManualChoices(action) : "").join("");
     aiResult.innerHTML = `<p class="board-ai-status">${escapeHtml(body.answer || "등록된 세팅 매뉴얼이 없습니다.")}</p>${cards}`;
+    aiResult.querySelectorAll("[data-manual-choice]").forEach((button) => button.onclick = () => answerSettingManual("선택한 매뉴얼 보여줘", { ...(lastSettingManualContext || {}), selectedManualIds: [button.dataset.manualChoice] }));
+    aiResult.querySelector("[data-manual-choice-all]")?.addEventListener("click", () => answerSettingManual("선택한 매뉴얼 모두 보여줘", { ...(lastSettingManualContext || {}), selectedManualIds: lastSettingManualContext?.manualIds || [] }));
     aiInput.value = ""; speakBoardReply(body.answer || ""); finishFieldAiAnswer();
   }
   function plannerDateRange(value) {

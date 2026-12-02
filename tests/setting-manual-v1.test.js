@@ -19,7 +19,7 @@ for (const page of ["outputs/index.html", "outputs/event-order-preview.html"]) {
   const html = read(page);
   assert(html.includes('data-dashboard-target="manuals"'), `${page}: sidebar manual menu missing`);
   assert(html.includes('data-erp-page="manuals"'), `${page}: manual page missing`);
-  assert(html.includes("settingManualManager.js?v=setting-manual-v1"), `${page}: manager script missing`);
+  assert(/settingManualManager\.js\?v=setting-manual-v[12]/.test(html), `${page}: manager script missing`);
   assert(html.includes('"manuals", "ai"'), `${page}: manual route missing`);
 }
 

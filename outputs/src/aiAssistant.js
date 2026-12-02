@@ -423,10 +423,10 @@
         });
         const body = await parseSupabaseResponse(response);
         if (!response.ok) throw new Error(body.message || "AI 답변 생성에 실패했습니다.");
-        if (body.manualContext?.manualId) lastSettingManualContext = body.manualContext;
+        if (body.manualContext?.manualId || body.manualContext?.manualIds?.length) lastSettingManualContext = body.manualContext;
         const loadingBubble = loadingMessage.querySelector(".chat-bubble");
         loadingBubble.textContent = applyConciseAnswerPolicy(question, body.answer || body.message || "답변을 생성하지 못했습니다.");
-        (Array.isArray(body.uiActions) ? body.uiActions : []).filter((action) => action.type === "setting_manual_card").forEach((action) => loadingBubble.append(createSettingManualCard(action)));
+        (Array.isArray(body.uiActions) ? body.uiActions : []).forEach((action) => { if (action.type === "setting_manual_card") loadingBubble.append(createSettingManualCard(action)); else if (action.type === "setting_manual_choices") loadingBubble.append(createSettingManualChoiceCard(action)); });
       } catch (error) {
         console.error(error);
         loadingMessage.classList.add("error");
@@ -565,6 +565,7 @@
         const actions = document.createElement("div"); actions.className = "board-ai-actions";
         meta.uiActions.forEach((action) => {
           if (action.type === "setting_manual_card") { actions.append(createSettingManualCard(action)); return; }
+          if (action.type === "setting_manual_choices") { actions.append(createSettingManualChoiceCard(action)); return; }
           const button = document.createElement("button"); button.type = "button"; button.textContent = action.label || "파일 열기";
           button.addEventListener("click", () => { if (action.type === "open_event_original" && action.storagePath) window.open(`./index.html?excelPreview=${encodeURIComponent(action.storagePath)}`, "_blank", "noopener"); else if (action.type === "open_event_attachment" && action.bucket && action.storagePath) { const path = String(action.storagePath).split("/").map(encodeURIComponent).join("/"); window.open(`${supabaseConfig.url}/storage/v1/object/public/${encodeURIComponent(action.bucket)}/${path}`, "_blank", "noopener"); } }); actions.append(button);
         });
@@ -593,9 +594,29 @@
     function createSettingManualCard(action) {
       const card = document.createElement("article"); card.className = "ai-setting-manual-card";
       const images = Array.isArray(action.images) ? action.images : [];
-      card.innerHTML = `<header><span>세팅 매뉴얼</span><strong>${escapeHtml(action.title || "매뉴얼")}</strong></header>${images.length ? `<div class="ai-setting-manual-gallery">${images.map((image) => `<button type="button" data-manual-image="${escapeHtml(image.url || "")}" aria-label="${escapeHtml(image.description || image.original_filename || action.title || "매뉴얼 이미지")}"><img src="${escapeHtml(image.url || "")}" alt="${escapeHtml(image.description || image.original_filename || action.title || "매뉴얼 이미지")}" loading="lazy"><small>${escapeHtml(image.description || image.original_filename || "")}</small></button>`).join("")}</div>` : ""}${action.precautions ? `<details><summary>주의사항</summary><p>${escapeHtml(action.precautions)}</p></details>` : ""}`;
+      card.innerHTML = `<header><span>세팅 매뉴얼${action.peopleLabel ? ` · ${escapeHtml(action.peopleLabel)}` : ""}</span><strong>${escapeHtml(action.title || "매뉴얼")}</strong></header>${action.description || action.instructions ? `<p>${escapeHtml(action.description || action.instructions)}</p>` : images.length ? `<p>아래 사진과 같이 세팅하면 됩니다.</p>` : ""}${images.length ? `<div class="ai-setting-manual-gallery">${images.map((image) => `<button type="button" data-manual-image="${escapeHtml(image.url || "")}" aria-label="${escapeHtml(image.description || image.original_filename || action.title || "매뉴얼 이미지")}"><img src="${escapeHtml(image.url || "")}" alt="${escapeHtml(image.description || image.original_filename || action.title || "매뉴얼 이미지")}" loading="lazy"><small>${escapeHtml(image.description || image.original_filename || "")}</small></button>`).join("")}</div>` : ""}${action.precautions ? `<details><summary>주의사항</summary><p>${escapeHtml(action.precautions)}</p></details>` : ""}`;
       card.querySelectorAll("[data-manual-image]").forEach((button) => button.onclick = () => window.open(button.dataset.manualImage, "_blank", "noopener"));
       (Array.isArray(action.attachments) ? action.attachments : []).forEach((file) => { const link = document.createElement("a"); link.href = file.url || "#"; link.target = "_blank"; link.rel = "noopener"; link.textContent = file.original_filename || "첨부자료 열기"; card.append(link); });
+      return card;
+    }
+
+    function createSettingManualChoiceCard(action) {
+      const card = document.createElement("article"); card.className = "ai-setting-manual-choices";
+      const choices = Array.isArray(action.choices) ? action.choices : [];
+      card.innerHTML = choices.map((choice) => `<button type="button" data-manual-choice="${escapeHtml(choice.manualId || "")}">${choice.thumbnail?.url ? `<img src="${escapeHtml(choice.thumbnail.url)}" alt="" loading="lazy">` : ""}<span><strong>${escapeHtml(choice.title || "매뉴얼")}</strong><small>${escapeHtml(choice.peopleLabel || choice.description || "상세 보기")}</small></span><b aria-hidden="true">›</b></button>`).join("") + `<button type="button" class="all" data-manual-choice-all>모두 보기</button>`;
+      const select = async (selectedManualIds) => {
+        card.classList.add("loading");
+        try {
+          const response = await fetch(supabaseConfig.functionUrl, { method: "POST", headers: { "Content-Type": "application/json", apikey: supabaseConfig.anonKey, Authorization: `Bearer ${supabaseConfig.anonKey}` }, body: JSON.stringify({ question: "선택한 매뉴얼 보여줘", manualContext: { ...(lastSettingManualContext || {}), manualIds: action.manualIds, selectedManualIds } }) });
+          const body = await parseSupabaseResponse(response); if (!response.ok) throw new Error(body.message || "매뉴얼을 불러오지 못했습니다.");
+          if (body.manualContext) lastSettingManualContext = body.manualContext;
+          const result = document.createElement("div"); result.className = "ai-setting-manual-selected";
+          (body.uiActions || []).filter((item) => item.type === "setting_manual_card").forEach((item) => result.append(createSettingManualCard(item)));
+          card.replaceWith(result);
+        } catch (error) { card.classList.remove("loading"); alert(error.message || "매뉴얼을 불러오지 못했습니다."); }
+      };
+      card.querySelectorAll("[data-manual-choice]").forEach((button) => button.onclick = () => select([button.dataset.manualChoice]));
+      card.querySelector("[data-manual-choice-all]")?.addEventListener("click", () => select(action.manualIds || choices.map((choice) => choice.manualId)));
       return card;
     }
 
@@ -1077,7 +1098,7 @@
         });
         const body = await parseSupabaseResponse(response);
         if (!response.ok) throw new Error(body.message || "AI 답변 생성에 실패했습니다.");
-        if (body.manualContext?.manualId) lastSettingManualContext = body.manualContext;
+        if (body.manualContext?.manualId || body.manualContext?.manualIds?.length) lastSettingManualContext = body.manualContext;
         conversation.messages[conversation.messages.length - 1] = {
           type: "assistant",
           text: applyConciseAnswerPolicy(question, body.answer || body.message || "답변을 생성하지 못했습니다."),

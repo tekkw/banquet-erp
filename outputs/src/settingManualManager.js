@@ -110,12 +110,27 @@
 
     function openViewer(url) { const viewer = root.querySelector("[data-manual-viewer]"); viewer.querySelector("img").src = url; viewer.showModal(); }
 
+    function peopleRule(manual) {
+      const rule = manual?.applicability && typeof manual.applicability === "object" ? manual.applicability : {};
+      const numberOrNull = (value) => value === null || value === undefined || value === "" ? null : Number(value);
+      return { minPeople: numberOrNull(rule.minPeople), maxPeople: numberOrNull(rule.maxPeople) };
+    }
+
+    function inferredPeopleRule(title) {
+      const below = String(title || "").match(/(\d+)\s*명?\s*(이하|미만)/);
+      const above = String(title || "").match(/(\d+)\s*명?\s*(이상|초과)/);
+      return below ? `${below[1]}명 ${below[2]}` : above ? `${above[1]}명 ${above[2]}` : "";
+    }
+
     function openManualDialog(manual = null) {
       if (!isAdminUser()) return;
       editingManualId = manual?.id || ""; pendingFiles = [];
       const dialog = root.querySelector("[data-manual-dialog]");
       const existing = manual ? manualFiles(manual.id) : [];
+      const rule = peopleRule(manual); const inferred = rule.minPeople === null && rule.maxPeople === null ? inferredPeopleRule(manual?.title) : "";
       dialog.innerHTML = `<form data-manual-form><header><div><span class="eyebrow">Setting manual</span><h2>${manual ? "매뉴얼 수정" : "신규 매뉴얼 등록"}</h2></div><button type="button" data-dialog-close>×</button></header><div class="setting-manual-form-grid"><label>제목<input name="title" required value="${escapeHtml(manual?.title || "")}"></label><label>카테고리<select name="categoryId" required>${categories.filter((row) => row.is_active).map((row) => `<option value="${escapeHtml(row.id)}" ${String(row.id) === String(manual?.category_id) ? "selected" : ""}>${escapeHtml(row.name)}</option>`).join("")}</select></label><label class="wide">간단한 설명<textarea name="description" rows="2">${escapeHtml(manual?.description || "")}</textarea></label><label class="wide">세팅 방법 및 설명<textarea name="instructions" rows="7">${escapeHtml(manual?.instructions || "")}</textarea></label><label class="wide">주의사항<textarea name="precautions" rows="3">${escapeHtml(manual?.precautions || "")}</textarea></label><label class="wide">검색 키워드 및 유사 표현<input name="keywords" value="${escapeHtml((manual?.keywords || []).join(", "))}" placeholder="커피브레이크, 커피 브레이크, Coffee Break"></label><label class="wide">적용 행사장<input name="venues" value="${escapeHtml((manual?.applicable_venues || []).join(", "))}" placeholder="선택 사항"></label><label>상태<select name="status"><option value="DRAFT" ${manual?.status === "DRAFT" ? "selected" : ""}>초안</option><option value="PUBLISHED" ${manual?.status === "PUBLISHED" ? "selected" : ""}>공개</option><option value="INACTIVE" ${manual?.status === "INACTIVE" ? "selected" : ""}>비활성</option></select></label><label>이미지 및 PDF<input name="files" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple></label></div><section class="setting-manual-file-editor" data-file-editor>${existing.map((file, index) => `<div data-existing-file="${escapeHtml(file.id)}"><span>${escapeHtml(file.original_filename)}</span><label>대표 <input type="radio" name="primaryExisting" value="${escapeHtml(file.id)}" ${file.link?.link_type === "primary" || (!existing.some((entry) => entry.link?.link_type === "primary") && index === 0) ? "checked" : ""}></label><button type="button" data-file-up>↑</button><button type="button" data-file-down>↓</button><button type="button" data-file-remove>제거</button></div>`).join("")}</section><p class="setting-manual-form-error" data-form-error></p><footer><button type="button" data-dialog-close>취소</button><button type="submit" class="primary-button">저장</button></footer></form>`;
+      const statusLabel = dialog.querySelector('[name="status"]').closest("label");
+      statusLabel.insertAdjacentHTML("beforebegin", `<label>최소 적용 인원<input name="minPeople" type="number" min="0" inputmode="numeric" value="${rule.minPeople ?? ""}" placeholder="제한 없음"></label><label>최대 적용 인원<input name="maxPeople" type="number" min="0" inputmode="numeric" value="${rule.maxPeople ?? ""}" placeholder="제한 없음"></label>${inferred ? `<p class="wide setting-manual-rule-suggestion">제목에서 ‘${escapeHtml(inferred)}’ 조건이 감지되었습니다. 확인 후 인원 조건을 입력해 주세요.</p>` : ""}`);
       bindFileEditor(dialog);
       dialog.querySelector('[name="files"]').onchange = (event) => { pendingFiles = [...event.target.files]; renderPendingFiles(dialog); };
       dialog.querySelectorAll("[data-dialog-close]").forEach((button) => button.onclick = () => dialog.close());
@@ -154,9 +169,11 @@
       event.preventDefault();
       const form = event.currentTarget; const errorNode = form.querySelector("[data-form-error]"); errorNode.textContent = "";
       const data = Object.fromEntries(new FormData(form)); const existingRows = [...form.querySelectorAll("[data-existing-file]")];
+      const minPeople = data.minPeople === "" ? null : Number(data.minPeople); const maxPeople = data.maxPeople === "" ? null : Number(data.maxPeople);
+      if (minPeople !== null && maxPeople !== null && minPeople > maxPeople) { errorNode.textContent = "최소 적용 인원은 최대 적용 인원보다 클 수 없습니다."; return; }
       const hasExisting = existingRows.some((row) => row.dataset.removed !== "true");
       if (!String(data.description || "").trim() && !String(data.instructions || "").trim() && !hasExisting && !pendingFiles.length) { errorNode.textContent = "설명 또는 첨부자료 중 하나 이상이 필요합니다."; return; }
-      const payload = { category_id: data.categoryId, title: String(data.title || "").trim(), description: String(data.description || "").trim() || null, instructions: String(data.instructions || "").trim() || null, precautions: String(data.precautions || "").trim() || null, keywords: splitList(data.keywords), applicable_venues: splitList(data.venues), status: data.status, created_by: currentUser()?.id || "" };
+      const payload = { category_id: data.categoryId, title: String(data.title || "").trim(), description: String(data.description || "").trim() || null, instructions: String(data.instructions || "").trim() || null, precautions: String(data.precautions || "").trim() || null, keywords: splitList(data.keywords), applicable_venues: splitList(data.venues), applicability: { ...((manuals.find((row) => row.id === editingManualId)?.applicability) || {}), minPeople, maxPeople }, status: data.status, created_by: currentUser()?.id || "" };
       try {
         setMessage("매뉴얼을 저장하고 있습니다...");
         let manualId = editingManualId;
