@@ -51,6 +51,13 @@
     return `${text}\n[확정 날짜 기준: ${resolved.date}, ${resolved.source}]`;
   }
   function hasRecentReference(text) { return /그럼|그\s*(?:행사|거|세팅)|이\s*행사|다음\s*세팅|이벤\s*오더에|해당\s*행사|아까\s*(?:거|것)|아까(?:\s*\S+){0,2}\s*행사|거기|그\s*곳/.test(String(text || "")); }
+  function isSettingManualQuestion(text, manualContext = null) {
+    const value = String(text || "").toLowerCase().replace(/\s+/g, "").replace(/[^0-9a-z가-힣]/g, "");
+    if (manualContext?.manualId && /다른사진|추가사진|주의사항|방법|설명|다시보여/.test(value)) return true;
+    if (/오늘|내일|어제|몇명|인원|몇시|일정|행사/.test(value)) return false;
+    if (/스쿨식|라운드식|u자|t자|ㅁ자|몇열|몇줄|몇테이블|배치도|레이아웃/.test(value)) return false;
+    return /세팅|준비|매뉴얼|방법|사진|어떻게/.test(value);
+  }
   function ordinalIndex(text, length) {
     const value = compact(text); if (/마지막(?:거|행사)?/.test(value)) return length ? length - 1 : -1;
     const numeric = value.match(/(\d+)(?:번째|번)/); if (numeric) return Number(numeric[1]) - 1;
@@ -142,5 +149,5 @@
     return Object.freeze({ load, save, plan, submit, ordinalIndex: (text) => ordinalIndex(text, load().lastResults.length), maxSteps });
   }
 
-  global.erpConversationAgent = Object.freeze({ create, createToolRegistry, validatePlannerPlan, requestPlanner, executePlannerPlan, shouldUsePlanner, inferPlannerResponseIntent, ordinalIndex, hasRecentReference, eventDocumentTool, normalizeTranscript, normalizeSpeechTranscript, venueSimilarity, seoulTodayKey, shiftDateKey, resolveDateReference, questionWithResolvedDate });
+  global.erpConversationAgent = Object.freeze({ create, createToolRegistry, validatePlannerPlan, requestPlanner, executePlannerPlan, shouldUsePlanner, inferPlannerResponseIntent, ordinalIndex, hasRecentReference, isSettingManualQuestion, eventDocumentTool, normalizeTranscript, normalizeSpeechTranscript, venueSimilarity, seoulTodayKey, shiftDateKey, resolveDateReference, questionWithResolvedDate });
 })(window);

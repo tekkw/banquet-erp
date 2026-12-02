@@ -391,10 +391,11 @@
       chatSendButton.disabled = true;
       const loadingMessage = appendChatMessage("assistant", "답변을 생성하는 중입니다...");
       try {
-        const layoutAnswer = await answerLayoutGuidance(question); if (layoutAnswer) { loadingMessage.querySelector(".chat-bubble").textContent = layoutAnswer.text; return; }
-        const analyticsAnswer = answerEventOrderAnalytics(question); if (analyticsAnswer) { loadingMessage.querySelector(".chat-bubble").textContent = analyticsAnswer; return; }
-        const autopilotContextAnswer = await answerAutopilotContext(question); if (autopilotContextAnswer) { loadingMessage.querySelector(".chat-bubble").textContent = autopilotContextAnswer; return; }
-        if (window.BANQUET_ERP_OPERATIONS_AUTOPILOT?.matchesCommand(question)) { loadingMessage.remove(); await runOperationsAutopilot({ force: true }); return; }
+        const manualQuestion = window.erpConversationAgent.isSettingManualQuestion(question, lastSettingManualContext);
+        const layoutAnswer = !manualQuestion ? await answerLayoutGuidance(question) : null; if (layoutAnswer) { loadingMessage.querySelector(".chat-bubble").textContent = layoutAnswer.text; return; }
+        const analyticsAnswer = !manualQuestion ? answerEventOrderAnalytics(question) : ""; if (analyticsAnswer) { loadingMessage.querySelector(".chat-bubble").textContent = analyticsAnswer; return; }
+        const autopilotContextAnswer = !manualQuestion ? await answerAutopilotContext(question) : ""; if (autopilotContextAnswer) { loadingMessage.querySelector(".chat-bubble").textContent = autopilotContextAnswer; return; }
+        if (!manualQuestion && window.BANQUET_ERP_OPERATIONS_AUTOPILOT?.matchesCommand(question)) { loadingMessage.remove(); await runOperationsAutopilot({ force: true }); return; }
         const briefingAnswer = window.BANQUET_ERP_OPERATION_BOARD?.dailyBriefingAnswer(question, state.getEvents?.() || []);
         if (briefingAnswer) {
           loadingMessage.querySelector(".chat-bubble").textContent = briefingAnswer;
@@ -1026,13 +1027,14 @@
       renderAiPageMessages();
       renderConversationList();
       try {
-        const layoutAnswer = !attachmentsToSend.length ? await answerLayoutGuidance(question) : null;
+        const manualQuestion = !attachmentsToSend.length && window.erpConversationAgent.isSettingManualQuestion(question, lastSettingManualContext);
+        const layoutAnswer = !attachmentsToSend.length && !manualQuestion ? await answerLayoutGuidance(question) : null;
         if (layoutAnswer) { conversation.messages[conversation.messages.length - 1] = { type: "assistant", text: layoutAnswer.text, meta: layoutAnswer.meta || {} }; await persistAiMessage(conversation.id, "user", question, []); await persistAiMessage(conversation.id, "assistant", layoutAnswer.text, []); return; }
-        const analyticsAnswer = !attachmentsToSend.length ? answerEventOrderAnalytics(question) : "";
+        const analyticsAnswer = !attachmentsToSend.length && !manualQuestion ? answerEventOrderAnalytics(question) : "";
         if (analyticsAnswer) { conversation.messages[conversation.messages.length - 1] = { type: "assistant", text: analyticsAnswer }; await persistAiMessage(conversation.id, "user", question, []); await persistAiMessage(conversation.id, "assistant", analyticsAnswer, []); return; }
-        const autopilotContextAnswer = !attachmentsToSend.length ? await answerAutopilotContext(question) : "";
+        const autopilotContextAnswer = !attachmentsToSend.length && !manualQuestion ? await answerAutopilotContext(question) : "";
         if (autopilotContextAnswer) { conversation.messages[conversation.messages.length - 1] = { type: "assistant", text: autopilotContextAnswer }; return; }
-        if (!attachmentsToSend.length && window.BANQUET_ERP_OPERATIONS_AUTOPILOT?.matchesCommand(question)) {
+        if (!attachmentsToSend.length && !manualQuestion && window.BANQUET_ERP_OPERATIONS_AUTOPILOT?.matchesCommand(question)) {
           conversation.messages.pop();
           await persistAiMessage(conversation.id, "user", question, []);
           await runOperationsAutopilot({ force: true, page: true });
