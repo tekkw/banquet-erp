@@ -290,7 +290,7 @@ async function answerSettingManualQuestion(question: string, rawContext: unknown
     }
     if (people === null && candidates.length > 1) {
       const choiceAction = await buildSettingManualChoiceAction(candidates);
-      return { answer: `${String(explicitCategory?.name || categoryById.get(topCategoryId) || "해당 세팅")}은 조건에 따라 세팅 방법이 다릅니다.`, manualContext: { manualIds: candidates.map((manual) => manual.id), categoryId: topCategoryId, titles: candidates.map((manual) => manual.title) }, uiActions: [choiceAction] };
+      return { answer: "인원 조건에 따라 세팅 방법이 다릅니다.", manualContext: { manualIds: candidates.map((manual) => manual.id), categoryId: topCategoryId, titles: candidates.map((manual) => manual.title) }, uiActions: [choiceAction] };
     }
     if (candidates.length > 1) {
       const choiceAction = await buildSettingManualChoiceAction(candidates);
