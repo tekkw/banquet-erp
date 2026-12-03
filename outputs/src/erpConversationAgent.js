@@ -55,9 +55,10 @@
     const value = String(text || "").toLowerCase().replace(/\s+/g, "").replace(/[^0-9a-z가-힣]/g, "");
     const hasContext = Boolean(manualContext?.manualId || (Array.isArray(manualContext?.manualIds) && manualContext.manualIds.length));
     if (hasContext && /다른사진|추가사진|주의사항|방법|설명|다시보여|둘다|모두|첫번째|두번째|작은인원|큰인원|이하|이상/.test(value)) return true;
-    if (/오늘|내일|어제|몇명|인원|몇시|일정|행사/.test(value)) return false;
     if (/스쿨식|라운드식|u자|t자|ㅁ자|몇열|몇줄|몇테이블|배치도|레이아웃/.test(value)) return false;
-    return /세팅|준비|매뉴얼|방법|사진|어떻게/.test(value);
+    if (/어디|위치|재고|수량|몇개/.test(value) && !/방법|사용법|매뉴얼/.test(value)) return false;
+    if (/몇명|인원|몇시|몇건|행사일정|행사몇|스케줄/.test(value)) return false;
+    return /세팅|준비(?:방법)?|매뉴얼|방법|사진|이미지|어떻게|사용법|주의사항|하는법/.test(value);
   }
   function ordinalIndex(text, length) {
     const value = compact(text); if (/마지막(?:거|행사)?/.test(value)) return length ? length - 1 : -1;

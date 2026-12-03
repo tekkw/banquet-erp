@@ -29,13 +29,15 @@ assert(assistant.includes("const manualQuestion = window.erpConversationAgent.is
 assert(css.includes("grid-template-columns: auto minmax(0,1fr) auto auto auto"), "input width guard missing");
 assert(css.includes("max-height: 112px") && css.includes("resize: none"), "auto-growing textarea bounds missing");
 assert(css.includes(".ai-setting-manual-gallery img") && css.includes("height: auto"), "responsive manual images missing");
-assert(edge.includes('category === "커피브레이크" && /커피|coffee/'), "coffee setup alias scoring missing");
+assert(edge.includes("manualSearchTokens") && edge.includes("manual.keywords"), "dynamic DB manual scoring missing");
+assert(!edge.includes('category === "커피브레이크"'), "manual categories must not be hardcoded");
 assert(edge.includes("const explicitCategory") && edge.includes("topCategoryId"), "manual category isolation missing");
 assert(edge.includes("setting_manual_choices") && edge.includes("selectedManualIds"), "multiple manual selection flow missing");
 
 const context = { window: {} }; vm.runInNewContext(agent, context);
 const isManual = context.window.erpConversationAgent.isSettingManualQuestion;
 for (const question of ["커피브레이크는 어떻게 세팅해?", "커피세팅 어떻게 해?", "커피 브레이크 세팅방법 알려줘.", "커피브레이크 사진 보여줘"]) assert.equal(isManual(question), true, question);
+for (const question of ["일정식 세팅 어떻게 해?", "무전기 충전 방법 알려줘", "배터리 사용법 보여줘"]) assert.equal(isManual(question), true, question);
 for (const question of ["오늘 커피브레이크 몇 명이야?", "다음주 커피브레이크 몇 건이야?", "커피잔 어디 있어?", "페스타 스쿨식 80명 어떻게 배치해?"]) assert.equal(isManual(question), false, question);
 
 console.log("board setting manual unified V1 tests passed");

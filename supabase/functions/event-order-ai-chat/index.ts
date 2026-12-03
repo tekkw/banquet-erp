@@ -169,27 +169,36 @@ function isSettingManualIntent(question: string, manualContext: Record<string, u
   const hasManualContext = Boolean(manualContext?.manualId || (Array.isArray(manualContext?.manualIds) && manualContext.manualIds.length));
   if (hasManualContext && /다른사진|추가사진|주의사항|방법|설명|다시보여|첫번째|두번째|작은인원|큰인원|둘다|모두|이상|이하/i.test(normalizeManualText(question))) return true;
   const compact = normalizeManualText(question);
-  if (/오늘|내일|어제|몇명|인원|몇시|일정|행사/.test(compact)) return false;
   if (/스쿨식|라운드식|u자|t자|ㅁ자|몇열|몇줄|몇테이블|배치도|레이아웃/.test(compact)) return false;
-  return /세팅|준비|매뉴얼|방법|사진|어떻게/.test(compact);
+  if (/어디|위치|재고|수량|몇개/.test(compact) && !/방법|사용법|매뉴얼/.test(compact)) return false;
+  if (/몇명|인원|몇시|몇건|행사일정|행사몇|스케줄/.test(compact)) return false;
+  return /세팅|준비(?:방법)?|매뉴얼|방법|사진|이미지|어떻게|사용법|주의사항|하는법/.test(compact);
+}
+
+const GENERIC_MANUAL_SEARCH_TERMS = new Set(["세팅", "준비", "방법", "사진", "이미지", "매뉴얼", "설명", "사용법", "주의사항", "알려줘", "보여줘", "어떻게", "하는법", "요령", "기본"]);
+function manualSearchTokens(value: unknown) {
+  return String(value || "").split(/[\s,\/()[\]{}·:;|+_-]+/).map(normalizeManualText).filter((token) => token.length >= 2 && !GENERIC_MANUAL_SEARCH_TERMS.has(token));
 }
 
 function manualScore(question: string, manual: Record<string, unknown>, categoryName: string) {
   const query = normalizeManualText(question);
-  const title = normalizeManualText(manual.title);
-  const category = normalizeManualText(categoryName);
-  const keywords = Array.isArray(manual.keywords) ? manual.keywords.map(normalizeManualText) : [];
+  const title = normalizeManualText(manual.title); const category = normalizeManualText(categoryName);
+  const keywords = Array.isArray(manual.keywords) ? manual.keywords.map(normalizeManualText).filter(Boolean) : [];
+  const description = normalizeManualText(manual.description); const instructions = normalizeManualText(manual.instructions);
+  const venues = Array.isArray(manual.applicable_venues) ? manual.applicable_venues.map(normalizeManualText).filter(Boolean) : [];
+  const applicability = normalizeManualText(JSON.stringify(manual.applicability || {}));
   let score = 0;
   if (title && query.includes(title)) score += 120;
   if (category && query.includes(category)) score += 90;
-  if (category === "커피브레이크" && /커피|coffee/.test(query)) score += 90;
   keywords.forEach((keyword) => { if (keyword && query.includes(keyword)) score += 80; });
-  const words = [manual.title, categoryName, ...(Array.isArray(manual.keywords) ? manual.keywords : [])].flatMap((value) => String(value || "").split(/[\s,\/]+/)).map(normalizeManualText).filter((value) => value.length >= 3);
-  words.forEach((word) => { if (query.includes(word)) score += 12; });
-  if (!score) {
-    const haystack = normalizeManualText([manual.title, manual.description, manual.instructions, ...(Array.isArray(manual.keywords) ? manual.keywords : [])].join(" "));
-    if (query.length >= 2 && haystack.includes(query)) score += 20;
-  }
+  manualSearchTokens(manual.title).forEach((token) => { if (query.includes(token)) score += 30; });
+  manualSearchTokens(categoryName).forEach((token) => { if (query.includes(token)) score += 26; });
+  keywords.flatMap(manualSearchTokens).forEach((token) => { if (query.includes(token)) score += 24; });
+  manualSearchTokens(manual.description).forEach((token) => { if (query.includes(token)) score += 8; });
+  manualSearchTokens(manual.instructions).forEach((token) => { if (query.includes(token)) score += 5; });
+  venues.forEach((venue) => { if (query.includes(venue)) score += 6; });
+  if (applicability && query.includes(applicability)) score += 4;
+  if (!score && [title, description, instructions, ...keywords, ...venues].some((value) => value.length >= 2 && value.includes(query))) score = 10;
   return score;
 }
 
@@ -273,14 +282,11 @@ async function answerSettingManualQuestion(question: string, rawContext: unknown
   else if (contextManuals.length && /두번째|2번|큰인원/.test(compact)) selectedManuals = [contextManuals.slice().sort((a, b) => Number(manualPeopleRule(b).minPeople ?? -Infinity) - Number(manualPeopleRule(a).minPeople ?? -Infinity))[0]];
 
   if (!selectedManuals.length) {
-    const explicitCategory = categories.find((row: Record<string, unknown>) => {
-      const name = normalizeManualText(row.name);
-      return name && (compact.includes(name) || (name === "커피브레이크" && /커피|coffee/.test(compact)));
-    });
+    const explicitCategory = categories.find((row: Record<string, unknown>) => { const name = normalizeManualText(row.name); return name && compact.includes(name); });
     const ranked = manuals.map((manual: Record<string, unknown>) => ({ manual, score: manualScore(question, manual, categoryById.get(String(manual.category_id)) || "") })).filter((row) => row.score > 0).sort((a, b) => b.score - a.score || String(b.manual.updated_at).localeCompare(String(a.manual.updated_at)));
     const topCategoryId = String(explicitCategory?.id || ranked[0]?.manual.category_id || "");
     let candidates = ranked.filter((row) => String(row.manual.category_id) === topCategoryId && (explicitCategory || row.score >= Number(ranked[0]?.score || 0) - 20)).map((row) => row.manual);
-    if (!candidates.length) return { answer: "아직 등록된 세팅 매뉴얼이 없습니다." };
+    if (!candidates.length) return { answer: "등록된 세팅 매뉴얼이 없습니다." };
     const people = peopleFromManualQuestion(question);
     if (people !== null) {
       const conditional = candidates.filter((manual) => { const rule = manualPeopleRule(manual); return rule.minPeople !== null || rule.maxPeople !== null; });
