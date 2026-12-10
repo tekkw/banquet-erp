@@ -63,6 +63,6 @@ assert.equal(context.route("그 행사 몇 명?"), "event_query");
 assert.equal(context.route("오늘 뭐 세팅해야 돼?"), "setting_advisor");
 
 const submitStart = page.indexOf('aiForm.addEventListener("submit"');
-assert(page.indexOf('route === "event_query"', submitStart) < page.indexOf('route === "recommend_layouts"', submitStart));
+assert(page.indexOf('route === "recommend_layouts"', submitStart) < page.indexOf('await tryRunReadPlanner(text, fastRoute)', submitStart), "명확한 레이아웃 질문은 읽기 플래너보다 먼저 처리해야 한다");
 assert(page.indexOf('route === "asset_query"', submitStart) < page.indexOf('route === "asset_intake"', submitStart));
 console.log("board AI routing V1 tests passed");
