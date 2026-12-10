@@ -9,13 +9,14 @@
     if (/스쿨|세미나|class|school/.test(text)) return "school";
     if (/라운드|round|원형/.test(text)) return "round";
     if (/u[-_]?shape|u자|유자/.test(text)) return "u_shape";
-    if (/ㅁ[-_]?shape|ㅁ자|o[-_]?shape|o자/.test(text)) return "box_shape";
+    if (/ㅁ[-_]?shape|ㅁ자|o[-_]?shape|o자|hollow[-_]?square|box[-_]?shape/.test(text)) return "box_shape";
     if (/t[-_]?shape|t자/.test(text)) return "t_shape";
+    if (/모둠|그룹|cluster/.test(text)) return "group";
     if (/극장|theater/.test(text)) return "theater";
     return text;
   }
   function layoutTypeLabel(value) {
-    return ({ school: "스쿨식", round: "라운드식", u_shape: "U-Shape", box_shape: "ㅁ-Shape", t_shape: "T-Shape", theater: "극장식" })[normalizeLayoutType(value)] || String(value || "기타");
+    return ({ school: "스쿨식", round: "라운드식", u_shape: "U-Shape", box_shape: "ㅁ-Shape", t_shape: "T-Shape", group: "모둠식", theater: "극장식" })[normalizeLayoutType(value)] || String(value || "기타");
   }
   function parseRequest(text) {
     const value = String(text || "");

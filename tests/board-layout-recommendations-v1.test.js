@@ -31,8 +31,8 @@ assert(page.indexOf('route === "event_query"', submitStart) < page.indexOf('rout
 assert(page.includes('queryType: "recommend_layouts"'));
 assert(page.includes('source: "manual_confirmed"'));
 assert(page.includes("data-layout-recommend-approve"), "현재 세팅 연결 전에 명시적 승인을 받는다");
-assert(html.includes("boardLayoutRecommendations.js?v=1"));
-assert(html.includes("operationBoardPage.js?v=28-action-registry"));
+assert(/boardLayoutRecommendations\.js\?v=(?:1|layout-guidance-v3)/.test(html));
+assert(/operationBoardPage\.js\?v=(?:28-action-registry|layout-guidance-v3)/.test(html));
 assert(page.includes('banquet-erp-events-cache-v6'));
 
 console.log("board layout recommendations v1 tests passed");

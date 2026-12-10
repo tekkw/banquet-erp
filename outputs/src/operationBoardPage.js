@@ -51,6 +51,7 @@
   let pendingHallStateProposal = null;
   let pendingTtsSettingsProposal = null;
   let pendingLayoutRecommendation = null;
+  let layoutGuideContext = null;
   let pendingAssetProposal = null;
   let pendingAssetContext = null;
   let pendingAssetQuery = null;
@@ -580,8 +581,10 @@
   function isLayoutRecommendationRequest(text) {
     if (!layoutRecommendations || /(이|그|해당)\s*행사/.test(text)) return false;
     const parsed = layoutRecommendations.parseRequest(text);
-    const knownType = ["school", "round", "u_shape", "box_shape", "t_shape", "theater"].includes(parsed.layoutType);
-    return knownType && /(부라노|컨벤션|카프리|페스타|포이어|foyer)/i.test(text) && /(추천|레이아웃|배치|세팅|보여|알려)/i.test(text);
+    const knownType = ["school", "round", "u_shape", "box_shape", "t_shape", "group", "theater"].includes(parsed.layoutType);
+    const currentLayoutContext = typeof layoutGuideContext === "undefined" ? null : layoutGuideContext;
+    const hasVenue = /(부라노|컨벤션|카프리|페스타|포이어|foyer)/i.test(text) || Boolean(currentLayoutContext?.space);
+    return hasVenue && ((knownType && /(추천|레이아웃|배치|세팅|보여|알려|바꿔)/i.test(text)) || (/\d+\s*(?:명|석)/.test(text) && /(추천|레이아웃|배치|세팅|어떻게|이면)/i.test(text)) || (Boolean(currentLayoutContext) && (knownType || /\d+\s*명이면|로\s*바꿔/.test(text))));
   }
   function isSettingAdvisorRequest(text) {
     if (/(다음\s*(?:세팅|행사)|오늘.*끝나고.*세팅|끝나.*(?:세팅|준비)|밤에.*세팅|내일\s*행사\s*준비|(?:뭐부터|뭘)\s*(?:준비|세팅)|세팅\s*상담|지금\s*바꿔야|오늘.*해두는\s*게|오늘.*세팅.*(?:낫|좋)|오늘.*(?:뭐|뭘).*세팅.*해야)/i.test(text)) return true;
@@ -752,11 +755,21 @@
     if (index === 0 && requestData.seatsPerTable != null && Number(layout.seats_per_table) === requestData.seatsPerTable) return "좌석 구성 일치";
     return index === 0 ? "가장 가까운 구성" : "유사 구성";
   }
+  function seatingTableObject(row) { return /table/i.test(String(row.object_type || "")) && Number(row.seat_count || 0) > 0 && !/(registration|console|coffee|buffet|service|desk|등록|콘솔|다과)/i.test(String(row.object_type || "")); }
+  function inferredSeatingTables(layout, info = {}) { const grid = String(layout.layout_name || "").match(/(\d+)\s*[x×]\s*(\d+)/i); const named = String(layout.layout_name || "").match(/(\d+)\s*T/i); return (grid ? Number(grid[1]) * Number(grid[2]) : Number(named?.[1] || 0)) || info.seatingTables || Number(layout.table_count || 0) || null; }
+  function renderLayoutTypeChoices(result) {
+    layoutGuideContext = { space: result.space, people: result.people, layoutType: "" };
+    pendingLayoutRecommendation = null;
+    const cards = result.choices.map((choice) => `<button type="button" class="board-layout-type-choice" data-board-layout-type="${escapeHtml(choice.layoutType)}">${choice.previewUrl ? `<img src="${escapeHtml(choice.previewUrl)}" alt="" loading="lazy">` : '<span class="board-layout-type-icon" aria-hidden="true">▦</span>'}<span><strong>${escapeHtml(choice.label)}</strong><small>${choice.capacity ? `${choice.capacity}석 수용 가능` : "수용 가능"}</small></span></button>`).join("");
+    const answer = `${result.space.space_name}에서 ${result.people}명 세팅이 가능한 유형입니다.`;
+    aiResult.innerHTML = `<section class="board-layout-type-choices"><p class="board-ai-status">${escapeHtml(answer)}</p><div>${cards}</div></section>`;
+    rememberConversation(result.userText, answer); speakBoardReply(answer); finishFieldAiAnswer();
+  }
   function renderLayoutRecommendations(result) {
     pendingLayoutRecommendation = result;
     const cards = result.layouts.map((layout, index) => {
-      const image = layout.previewUrl ? `<img src="${escapeHtml(layout.previewUrl)}" alt="${escapeHtml(layout.layout_name || "레이아웃")} 썸네일">` : '<div class="board-layout-placeholder">저장 미리보기</div>';
-      const summary = [layoutRecommendations.layoutTypeLabel(layout.layout_type), layout.recommendationCapacity != null ? `${layout.recommendationCapacity}석` : "좌석수 미입력", layout.table_count != null ? `${layout.table_count}T` : "테이블수 미입력", layout.seats_per_table != null ? `테이블당 ${layout.seats_per_table}석` : ""].filter(Boolean).join(" · ");
+      const image = layout.previewUrl ? `<button type="button" class="board-layout-image-button" data-layout-image="${escapeHtml(layout.previewUrl)}" aria-label="${escapeHtml(layout.layout_name || "레이아웃")} 이미지 확대"><img src="${escapeHtml(layout.previewUrl)}" alt="${escapeHtml(layout.layout_name || "레이아웃")} 썸네일"></button>` : '<div class="board-layout-placeholder">등록된 이미지 없음</div>';
+      const summary = [layoutRecommendations.layoutTypeLabel(layout.layout_type), layout.recommendationCapacity != null ? `${layout.recommendationCapacity}석` : "좌석수 미입력", layout.table_count != null ? `기본 착석 ${layout.table_count}T` : "착석 테이블수 미입력", layout.additional_table_count ? `추가 ${layout.additional_table_count}T(용도 미확인)` : "", layout.operational_table_count ? `운영용 ${layout.operational_table_count}T 별도` : "", layout.seats_per_table != null ? `테이블당 ${layout.seats_per_table}석` : ""].filter(Boolean).join(" · ");
       return `<article class="board-layout-recommendation-card">${image}<div><small>${escapeHtml(recommendationLabel(layout, result.request, index))}</small><h3>${escapeHtml(layout.layout_name || "이름 없는 레이아웃")}</h3><p>${escapeHtml(summary)}</p><div class="board-ai-actions"><a class="secondary-button" href="../index.html?layoutPreview=${encodeURIComponent(layout.id)}" target="_blank" rel="noopener">미리보기</a><button type="button" data-layout-recommend-select="${escapeHtml(layout.id)}">현재 세팅으로 선택</button></div></div></article>`;
     }).join("");
     const answer = `${result.space.space_name} ${layoutRecommendations.layoutTypeLabel(result.request.layoutType)} 저장 레이아웃 ${result.layouts.length}건을 추천합니다.`;
@@ -764,18 +777,30 @@
     rememberConversation(result.userText, answer); speakBoardReply(`가장 가까운 추천은 ${result.layouts[0].layout_name || "첫 번째 레이아웃"}입니다.`); finishFieldAiAnswer();
   }
   async function handleLayoutRecommendation(text) {
-    const parsed = layoutRecommendations.parseRequest(text);
+    const parsedInput = layoutRecommendations.parseRequest(text);
     const spaces = await request("venue_spaces?select=id,space_name,space_code,floor&is_active=eq.true&order=space_name.asc");
-    const matches = recommendationSpaceMatches(spaces, text);
+    const matches = recommendationSpaceMatches(spaces, text).length ? recommendationSpaceMatches(spaces, text) : layoutGuideContext?.space ? [layoutGuideContext.space] : [];
     if (matches.length !== 1) throw new Error(matches.length ? "추천할 공간을 하나만 정확히 입력해주세요." : "저장된 공간을 정확히 입력해주세요. 예: 부라노1, 카프리1, 컨벤션 A");
     const space = matches[0]; const memberIds = space.memberSpaceIds || [space.id];
     const layouts = await request(`venue_layouts?select=*&space_id=in.(${memberIds.join(",")})&is_active=eq.true&order=updated_at.desc`);
-    const sameType = (layouts || []).filter((layout) => layoutRecommendations.normalizeLayoutType(layout.layout_type) === parsed.layoutType);
+    const normalizedQuestion = String(text || "").toLowerCase().replace(/\s+/g, ""); const registeredType = (layouts || []).map((layout) => ({ raw: layout.layout_type, normalized: layoutRecommendations.normalizeLayoutType(layout.layout_type) })).find((item) => item.normalized && (normalizedQuestion.includes(item.normalized.replace(/_/g, "")) || normalizedQuestion.includes(String(item.raw || "").toLowerCase().replace(/\s+/g, ""))))?.normalized || "";
+    const explicitKnownType = ["school", "round", "u_shape", "box_shape", "t_shape", "group", "theater"].includes(parsedInput.layoutType) ? parsedInput.layoutType : registeredType;
+    const parsed = { ...parsedInput, layoutType: explicitKnownType || layoutGuideContext?.layoutType || "", people: parsedInput.people ?? layoutGuideContext?.people ?? null };
+    const allIds = (layouts || []).map((layout) => layout.id); const allObjects = allIds.length ? await request(`venue_layout_objects?select=layout_id,object_type,seat_count&layout_id=in.(${allIds.join(",")})&is_active=eq.true`) : [];
+    const objectInfo = (allObjects || []).reduce((map, row) => { const item = map[row.layout_id] ||= { seats: 0, seatingTables: 0, operationalTables: 0 }; item.seats += Number(row.seat_count || 0); if (seatingTableObject(row)) item.seatingTables += 1; else if (/table/i.test(String(row.object_type || ""))) item.operationalTables += 1; return map; }, {});
+    const enrichedAll = (layouts || []).map((layout) => { const info = objectInfo[layout.id] || {}; const tableCount = inferredSeatingTables(layout, info); const operational = info.operationalTables || 0; const additional = Math.max(0, Number(layout.table_count || info.seatingTables || 0) - Number(tableCount || 0) - operational); return { ...layout, object_seats: info.seats || null, registered_table_count: layout.table_count, table_count: tableCount, additional_table_count: additional, operational_table_count: operational }; });
+    if (!parsed.layoutType) {
+      if (!parsed.people) throw new Error("세팅 인원을 입력해주세요.");
+      const byType = new Map(); enrichedAll.forEach((layout) => { const type = layoutRecommendations.normalizeLayoutType(layout.layout_type); const capacity = layoutRecommendations.capacity(layout); if (!type || capacity == null || capacity < parsed.people) return; const current = byType.get(type); if (!current || capacity < current.capacity) byType.set(type, { layoutType: type, label: layoutRecommendations.layoutTypeLabel(layout.layout_type), capacity, previewFileId: layout.preview_file_id }); });
+      const previewIds = [...new Set([...byType.values()].map((choice) => choice.previewFileId).filter(Boolean))]; const files = previewIds.length ? await request(`files?select=id,public_url,storage_path,bucket&id=in.(${previewIds.join(",")})`) : []; const fileMap = new Map((files || []).map((file) => [String(file.id), file]));
+      const preferred = ["school", "round", "u_shape", "t_shape", "box_shape", "theater"]; const choices = [...byType.values()].map((choice) => ({ ...choice, previewUrl: layoutPreviewImage(fileMap.get(String(choice.previewFileId || ""))) })).sort((a, b) => (preferred.indexOf(a.layoutType) < 0 ? 99 : preferred.indexOf(a.layoutType)) - (preferred.indexOf(b.layoutType) < 0 ? 99 : preferred.indexOf(b.layoutType)));
+      if (!choices.length) { showMessage(`${space.space_name}에서 ${parsed.people}명을 수용할 수 있는 검증된 배치가 없습니다.`, true); layoutGuideContext = { space, people: parsed.people, layoutType: "" }; return; }
+      renderLayoutTypeChoices({ userText: text, space, people: parsed.people, choices }); return;
+    }
+    layoutGuideContext = { space, people: parsed.people, layoutType: parsed.layoutType };
+    const sameType = enrichedAll.filter((layout) => layoutRecommendations.normalizeLayoutType(layout.layout_type) === parsed.layoutType && (parsed.people == null || layoutRecommendations.capacity(layout) != null && layoutRecommendations.capacity(layout) >= parsed.people));
     if (!sameType.length) { showMessage(`${space.space_name}에 저장된 ${layoutRecommendations.layoutTypeLabel(parsed.layoutType)} 레이아웃이 없습니다.`, true); return; }
-    const ids = sameType.map((layout) => layout.id); const objects = await request(`venue_layout_objects?select=layout_id,object_type,seat_count&layout_id=in.(${ids.join(",")})&is_active=eq.true`);
-    const objectInfo = (objects || []).reduce((map, row) => { const item = map[row.layout_id] ||= { seats: 0, tables: 0 }; item.seats += Number(row.seat_count || 0); if (/table/i.test(row.object_type || "")) item.tables += 1; return map; }, {});
-    const enriched = sameType.map((layout) => ({ ...layout, object_seats: objectInfo[layout.id]?.seats || null, table_count: layout.table_count ?? objectInfo[layout.id]?.tables ?? null }));
-    const ranked = layoutRecommendations.rankLayouts(parsed, enriched, 3);
+    const ranked = layoutRecommendations.rankLayouts(parsed, sameType, 3);
     const previewIds = [...new Set(ranked.map((layout) => layout.preview_file_id).filter(Boolean))];
     const files = previewIds.length ? await request(`files?select=id,public_url,storage_path,bucket&id=in.(${previewIds.join(",")})`) : [];
     const fileMap = new Map((files || []).map((file) => [String(file.id), file]));
@@ -1549,6 +1574,10 @@
     if (layoutSelection && pendingLayoutRecommendation) { const layout = pendingLayoutRecommendation.layouts.find((item) => String(item.id) === String(layoutSelection.dataset.layoutRecommendSelect)); if (layout) { try { pendingLayoutRecommendation.currentState = await currentHallState(pendingLayoutRecommendation.space); showLayoutSelectionProposal(layout); } catch (error) { console.error("layout current state lookup failed", error); showMessage("현재 세팅을 확인하지 못했습니다."); } } return; }
     if (event.target.closest("[data-layout-recommend-cancel]") && pendingLayoutRecommendation) { const result = { ...pendingLayoutRecommendation, selectedLayout: null }; renderLayoutRecommendations(result); return; }
     if (event.target.closest("[data-layout-recommend-approve]") && pendingLayoutRecommendation?.selectedLayout) { const result = pendingLayoutRecommendation; showTransientMessage("선택한 레이아웃을 현재 세팅에 연결하고 있습니다…"); try { await applyLayoutRecommendation(result); } catch (error) { console.error("layout recommendation apply failed", error); showLayoutSelectionProposal(result.selectedLayout); aiResult.insertAdjacentHTML("afterbegin", `<p class="board-ai-status">${escapeHtml(error.message || "현재 세팅 저장에 실패했습니다.")}</p>`); } return; }
+    const layoutTypeChoice = event.target.closest("[data-board-layout-type]");
+    if (layoutTypeChoice && layoutGuideContext) { showTransientMessage("선택한 배치 유형을 계산하고 있습니다…"); try { await handleLayoutRecommendation(layoutTypeChoice.dataset.boardLayoutType); } catch (error) { console.error("layout type selection failed", error); showMessage(error.message || "선택한 배치를 계산하지 못했습니다.", true); } return; }
+    const layoutImage = event.target.closest("[data-layout-image]");
+    if (layoutImage?.dataset.layoutImage) { window.open(layoutImage.dataset.layoutImage, "_blank", "noopener"); return; }
     const eventChoice = event.target.closest("[data-event-query-choice]");
     if (eventChoice && pendingEventQuery) { const selected = pendingEventQuery.result.events[Number(eventChoice.dataset.eventQueryChoice)]; if (selected) await handleEventQuery(pendingEventQuery.userText, selected, pendingEventQuery.result.queryType); return; }
     const eventAttachment = event.target.closest("[data-event-attachment-path]");
