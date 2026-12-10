@@ -737,6 +737,8 @@
       if (!one || !two || !three) return [];
       return [{ ...(convention === "B" ? three : one), space_name: `컨벤션 ${convention}`, space_code: `CONV_${convention}`, memberSpaceIds: convention === "A" ? [one.id, two.id] : convention === "B" ? [three.id] : [one.id, two.id, three.id], conventionUnit: convention }];
     }
+    const requestedCodes = window.BANQUET_ERP_VENUE_UTILS?.normalizeVenueList?.(text) || [];
+    if (requestedCodes.length === 1) { const code = requestedCodes[0]; const canonicalMatches = spaces.filter((space) => space.space_code === code || (window.BANQUET_ERP_VENUE_UTILS?.normalizeVenueList?.(`${space.space_code || ""} ${space.space_name || ""}`) || []).includes(code)); if (canonicalMatches.length) return canonicalMatches; }
     const exactNumber = normalizedText.match(/(부라노|카프리)([123])/);
     if (exactNumber) return spaces.filter((space) => recommendationVenueName(space.space_name).endsWith(exactNumber[0]));
     const whole = normalizedText.match(/(부라노|카프리)(?:전체|전관|ALL)/);

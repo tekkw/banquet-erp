@@ -57,6 +57,7 @@ const boardRoute = board.slice(board.indexOf("function boardAiRoute"), board.ind
 assert(boardRoute.indexOf('if (isLayoutRecommendationRequest(text)) return "recommend_layouts";') < boardRoute.indexOf('pendingEventQuery &&'), "explicit layout questions must override stale event context");
 const boardSubmit = board.slice(board.indexOf('aiForm.addEventListener("submit"'));
 assert(board.includes("function isDirectLayoutGuideRequest"), "board needs a load-independent venue + people + layout intent guard");
+assert(board.includes("requestedCodes.length === 1") && board.includes("canonicalMatches"), "board must match canonical venue codes to stored space names");
 assert(boardSubmit.indexOf('isDirectLayoutGuideRequest(text)') < boardSubmit.indexOf('settingManualIntent(text)'), "layout action must run before manual and event analytics fast paths");
 
 console.log("layout guidance V3 tests passed");
