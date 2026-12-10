@@ -53,6 +53,7 @@ const board = fs.readFileSync("outputs/src/operationBoardPage.js", "utf8");
 assert(board.includes("renderLayoutTypeChoices") && board.includes("data-board-layout-type"), "board type selection UI missing");
 assert(board.includes("seatingTableObject") && board.includes("operationalTables"), "operational tables must be separated");
 assert(board.includes("capacity(layout) >= parsed.people"), "insufficient layouts must be excluded");
-assert(board.indexOf('if (isLayoutRecommendationRequest(text)) return "recommend_layouts";') < board.indexOf('pendingEventQuery &&'), "explicit layout questions must override stale event context");
+const boardRoute = board.slice(board.indexOf("function boardAiRoute"), board.indexOf("function settingLayoutLabel"));
+assert(boardRoute.indexOf('if (isLayoutRecommendationRequest(text)) return "recommend_layouts";') < boardRoute.indexOf('pendingEventQuery &&'), "explicit layout questions must override stale event context");
 
 console.log("layout guidance V3 tests passed");

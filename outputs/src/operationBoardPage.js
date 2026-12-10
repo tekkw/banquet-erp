@@ -595,13 +595,13 @@
   function isRecordFieldSetupRequest(text) { const facts = fieldSetupFacts(text); return Boolean(((facts.layoutType || facts.tables != null || facts.rows != null || facts.columns != null || facts.seatsPerTable != null) && /세팅|해놨|해보니|해보니까|들어가|들어가더라|실제로|완료|아니고|정정/i.test(text)) || (conversationContext.setting && /이렇게.*(?:되네|됐어)|이\s*상태로.*완료/i.test(text))); }
   function isFieldSetupHistoryQuery(text) { return /예전|이전|과거|해봤|실제\s*사례/.test(text) && /세팅|라운드|스쿨|테이블|몇\s*개/.test(text); }
   function boardAiRoute(text) {
-    if (isLayoutRecommendationRequest(text)) return "recommend_layouts";
-    if (typeof pendingEventQuery !== "undefined" && pendingEventQuery && (window.erpConversationAgent.ordinalIndex(text, pendingEventQuery.result.events.length) >= 0 || venueTerm(text))) return "event_query";
-    if (typeof eventReferenceMatches === "function" && eventReferenceMatches(text).length) return "event_query";
     if (isRecordFieldSetupRequest(text)) return "record_field_setup";
     if (isFieldSetupHistoryQuery(text)) return "field_setup_history";
     if (isConfirmCurrentSetupRequest(text)) return "confirm_current_setup";
     if (isAssetIntakeRequest(text)) return "asset_intake";
+    if (isLayoutRecommendationRequest(text)) return "recommend_layouts";
+    if (typeof pendingEventQuery !== "undefined" && pendingEventQuery && (window.erpConversationAgent.ordinalIndex(text, pendingEventQuery.result.events.length) >= 0 || venueTerm(text))) return "event_query";
+    if (typeof eventReferenceMatches === "function" && eventReferenceMatches(text).length) return "event_query";
     if (isEventQueryRequest(text) && !/(세팅|준비|뭐\s*해야)/.test(text)) return "event_query";
     if (isAssetQueryRequest(text)) return "asset_query";
     if (venueTerm(text) && /뭐\s*해야|다음\s*세팅/.test(text)) return "setting_advisor";
