@@ -1481,6 +1481,7 @@
   aiForm.addEventListener("submit", async (event) => {
     event.preventDefault(); const text = aiInput.value.trim(); if (!text && !selectedAssetImageFile) return;
     if (voiceConversationEnabled && /^(?:음성\s*꺼|대화\s*종료|그만\s*들을래|마이크\s*꺼|잠깐\s*멈춰)[.!\s]*$/i.test(text)) { setVoiceConversationEnabled(false); aiInput.value = ""; showMessage("음성 대화를 종료했습니다."); return; }
+    if (!selectedAssetImageFile && isLayoutRecommendationRequest(text)) { showTransientMessage("저장된 레이아웃을 비교하고 있습니다…"); try { actionResultValue(await actionRegistry.executeAction("recommend_layouts", { text })); aiInput.value = ""; } catch (error) { console.error("layout recommendation failed", error); showMessage(error.message || "저장된 레이아웃을 추천하지 못했습니다.", true); } return; }
     if (!selectedAssetImageFile && settingManualIntent(text)) { try { await answerSettingManual(text); } catch (error) { console.error("setting manual query failed", error); showMessage(error.message || "세팅 매뉴얼을 조회하지 못했습니다."); } return; }
     const analyticsAnswer = !selectedAssetImageFile ? answerEventOrderAnalytics(text) : null;
     if (analyticsAnswer) { showMessage(analyticsAnswer.text, true, analyticsAnswer.ttsText || analyticsAnswer.text); aiInput.value = ""; return; }
@@ -1501,7 +1502,6 @@
     if (followupContext && startsNewAssetRequest(text)) { explicitNewAsset = true; await deleteUnlinkedAssetImage(); resetAssetImage(); pendingAssetProposal = null; pendingAssetContext = null; followupContext = null; }
     const attachedAssetMutation = selectedAssetImageFile && /(?:자산.*등록|등록해|등록해\s*줘|수량.*추가|입고|사용했|옮겼|위치.*바꿔)/i.test(text);
     const fastRoute = followupContext ? "asset_intake" : selectedAssetImageFile ? attachedAssetMutation ? "asset_intake" : "visual_query" : boardAiRoute(text);
-    if (fastRoute === "recommend_layouts") { showTransientMessage("저장된 레이아웃을 비교하고 있습니다…"); try { actionResultValue(await actionRegistry.executeAction("recommend_layouts", { text })); aiInput.value = ""; } catch (error) { console.error("layout recommendation failed", error); showMessage(error.message || "저장된 레이아웃을 추천하지 못했습니다.", true); } return; }
     const agentPlan = conversationAgent.submit(text, { fastRoute }); const route = agentPlan.route; console.debug("conversation route", { rawTranscript: speechRawTranscript || text, normalizedTranscript: text, matchedVenue: speechNormalization.matchedVenue, confidence: speechNormalization.confidence, route });
     if (!selectedAssetImageFile && await tryRunReadPlanner(text, fastRoute)) return;
     if (fastRoute === "conversation_agent" && !agentPlan.usesContext) { saveConversationContext({ ...conversationContext, lastDomain: "" }); renderAiContext(); }

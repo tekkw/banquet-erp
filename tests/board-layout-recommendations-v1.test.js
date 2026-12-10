@@ -27,12 +27,12 @@ assert(page.includes("저장된 ${layoutRecommendations.layoutTypeLabel(parsed.l
 assert(page.includes("../index.html?layoutPreview=${encodeURIComponent(layout.id)}"), "F: 기존 레이아웃 미리보기 진입점을 재사용한다");
 assert(page.includes("source_layout_id: layout.id"), "G: 승인된 현재 세팅에 source_layout_id를 저장한다");
 const submitStart = page.indexOf('aiForm.addEventListener("submit"');
-assert(page.indexOf('fastRoute === "recommend_layouts"', submitStart) < page.indexOf('conversationAgent.submit(text, { fastRoute })', submitStart), "H: 음성/텍스트 공통 submit 경로에서 명시적 레이아웃 추천을 이전 문맥보다 먼저 처리한다");
+assert(page.indexOf('isLayoutRecommendationRequest(text)', submitStart) < page.indexOf('settingManualIntent(text)', submitStart), "H: 음성/텍스트 공통 submit 경로에서 명시적 레이아웃 추천을 기존 fast path보다 먼저 처리한다");
 assert(page.includes('queryType: "recommend_layouts"'));
 assert(page.includes('source: "manual_confirmed"'));
 assert(page.includes("data-layout-recommend-approve"), "현재 세팅 연결 전에 명시적 승인을 받는다");
-assert(/boardLayoutRecommendations\.js\?v=(?:1|layout-guidance-v3(?:-[12345])?)/.test(html));
-assert(/operationBoardPage\.js\?v=(?:28-action-registry|layout-guidance-v3(?:-[12345])?)/.test(html));
+assert(/boardLayoutRecommendations\.js\?v=(?:1|layout-guidance-v3(?:-[123456])?)/.test(html));
+assert(/operationBoardPage\.js\?v=(?:28-action-registry|layout-guidance-v3(?:-[123456])?)/.test(html));
 assert(page.includes('banquet-erp-events-cache-v6'));
 
 console.log("board layout recommendations v1 tests passed");
