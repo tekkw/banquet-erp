@@ -29,6 +29,7 @@ vm.runInContext(`
   ${functionSource("isBoardCommandRequest")}
   ${functionSource("isHallStateQueryRequest")}
   ${functionSource("isLayoutRecommendationRequest")}
+  ${functionSource("isDirectLayoutGuideRequest")}
   ${functionSource("isSettingAdvisorRequest")}
   ${functionSource("isSettingExecutionPlanRequest")}
   ${functionSource("isConfirmCurrentSetupRequest")}
@@ -38,6 +39,7 @@ vm.runInContext(`
   ${functionSource("isFieldSetupHistoryQuery")}
   ${functionSource("boardAiRoute")}
   this.route = boardAiRoute;
+  this.directLayout = isDirectLayoutGuideRequest;
 `, context);
 
 assert.equal(context.route("13일날 뭘 세팅해야돼?"), "setting_advisor");
@@ -47,6 +49,7 @@ assert.equal(context.route("부라노1 현재 세팅 뭐야?"), "hall_state_quer
 assert.equal(context.route("지금 컨벤션 어떻게 돼있어?"), "hall_state_query");
 assert.equal(context.route("부라노1 스쿨식 40명 추천해줘"), "recommend_layouts");
 assert.equal(context.route("부라노1 50명 세팅 어떻게 해?"), "recommend_layouts");
+assert.equal(context.directLayout("부라노1 50명 세팅 어떻게 해?"), true);
 assert.equal(context.route("멀티탭 어디 있어?"), "asset_query");
 assert.equal(context.route("A3 용지 몇 장 있어?"), "asset_query");
 assert.equal(context.route("멀티탭 2개 사용했어"), "asset_intake");
@@ -64,6 +67,6 @@ assert.equal(context.route("그 행사 몇 명?"), "event_query");
 assert.equal(context.route("오늘 뭐 세팅해야 돼?"), "setting_advisor");
 
 const submitStart = page.indexOf('aiForm.addEventListener("submit"');
-assert(page.indexOf('isLayoutRecommendationRequest(text)', submitStart) < page.indexOf('settingManualIntent(text)', submitStart), "명확한 레이아웃 질문은 매뉴얼·행사 분석 fast path보다 먼저 처리해야 한다");
+assert(page.indexOf('isDirectLayoutGuideRequest(text)', submitStart) < page.indexOf('settingManualIntent(text)', submitStart), "명확한 레이아웃 질문은 매뉴얼·행사 분석 fast path보다 먼저 처리해야 한다");
 assert(page.indexOf('route === "asset_query"', submitStart) < page.indexOf('route === "asset_intake"', submitStart));
 console.log("board AI routing V1 tests passed");

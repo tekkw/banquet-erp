@@ -586,6 +586,7 @@
     const hasVenue = /(부라노|컨벤션|카프리|페스타|포이어|foyer)/i.test(text) || Boolean(currentLayoutContext?.space);
     return hasVenue && ((knownType && /(추천|레이아웃|배치|세팅|보여|알려|바꿔)/i.test(text)) || (/\d+\s*(?:명|석)/.test(text) && /(추천|레이아웃|배치|세팅|어떻게|이면)/i.test(text)) || (Boolean(currentLayoutContext) && (knownType || /\d+\s*명이면|로\s*바꿔/.test(text))));
   }
+  function isDirectLayoutGuideRequest(text) { return Boolean(venueTerm(text) && /\d+\s*(?:명|석)/.test(text) && /세팅|배치|레이아웃|어떻게/.test(text) && !/(?:오늘|내일|다음\s*주).*몇|행사.*(?:몇\s*명|몇\s*건)/.test(text)); }
   function isSettingAdvisorRequest(text) {
     if (/(다음\s*(?:세팅|행사)|오늘.*끝나고.*세팅|끝나.*(?:세팅|준비)|밤에.*세팅|내일\s*행사\s*준비|(?:뭐부터|뭘)\s*(?:준비|세팅)|세팅\s*상담|지금\s*바꿔야|오늘.*해두는\s*게|오늘.*세팅.*(?:낫|좋)|오늘.*(?:뭐|뭘).*세팅.*해야)/i.test(text)) return true;
     return Boolean((settingAdvisorContext || settingAdvisorRows.length) && (window.erpConversationAgent.hasRecentReference(text) || venueTerm(text)) && (/(컨벤션|부라노|카프리|페스타|포이어).*(?:부터\s*보자|상담)|다음\s*행사|인원|몇\s*명|몇\s*시\s*(?:시작|끝)|레이아웃\s*뭐|테이블.*(?:몇|였나)|현재\s*세팅|의자\s*몇|원본.*(?:보여|열어)|오늘\s*바로|오늘.*해야|밤에.*(?:해두|세팅)/i.test(text)));
@@ -1481,7 +1482,7 @@
   aiForm.addEventListener("submit", async (event) => {
     event.preventDefault(); const text = aiInput.value.trim(); if (!text && !selectedAssetImageFile) return;
     if (voiceConversationEnabled && /^(?:음성\s*꺼|대화\s*종료|그만\s*들을래|마이크\s*꺼|잠깐\s*멈춰)[.!\s]*$/i.test(text)) { setVoiceConversationEnabled(false); aiInput.value = ""; showMessage("음성 대화를 종료했습니다."); return; }
-    if (!selectedAssetImageFile && isLayoutRecommendationRequest(text)) { showTransientMessage("저장된 레이아웃을 비교하고 있습니다…"); try { actionResultValue(await actionRegistry.executeAction("recommend_layouts", { text })); aiInput.value = ""; } catch (error) { console.error("layout recommendation failed", error); showMessage(error.message || "저장된 레이아웃을 추천하지 못했습니다.", true); } return; }
+    if (!selectedAssetImageFile && (isDirectLayoutGuideRequest(text) || isLayoutRecommendationRequest(text))) { showTransientMessage("저장된 레이아웃을 비교하고 있습니다…"); try { actionResultValue(await actionRegistry.executeAction("recommend_layouts", { text })); aiInput.value = ""; } catch (error) { console.error("layout recommendation failed", error); showMessage(error.message || "저장된 레이아웃을 추천하지 못했습니다.", true); } return; }
     if (!selectedAssetImageFile && settingManualIntent(text)) { try { await answerSettingManual(text); } catch (error) { console.error("setting manual query failed", error); showMessage(error.message || "세팅 매뉴얼을 조회하지 못했습니다."); } return; }
     const analyticsAnswer = !selectedAssetImageFile ? answerEventOrderAnalytics(text) : null;
     if (analyticsAnswer) { showMessage(analyticsAnswer.text, true, analyticsAnswer.ttsText || analyticsAnswer.text); aiInput.value = ""; return; }
