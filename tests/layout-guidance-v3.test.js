@@ -55,6 +55,6 @@ assert(board.includes("seatingTableObject") && board.includes("operationalTables
 assert(board.includes("capacity(layout) >= parsed.people"), "insufficient layouts must be excluded");
 const boardRoute = board.slice(board.indexOf("function boardAiRoute"), board.indexOf("function settingLayoutLabel"));
 assert(boardRoute.indexOf('if (isLayoutRecommendationRequest(text)) return "recommend_layouts";') < boardRoute.indexOf('pendingEventQuery &&'), "explicit layout questions must override stale event context");
-assert(board.indexOf('if (route === "recommend_layouts")') < board.indexOf('await tryRunReadPlanner(text, fastRoute)'), "layout action must run before the generic read planner");
+assert(board.indexOf('if (fastRoute === "recommend_layouts")') < board.indexOf('conversationAgent.submit(text, { fastRoute })'), "layout action must run before conversation context can override its intent");
 
 console.log("layout guidance V3 tests passed");
