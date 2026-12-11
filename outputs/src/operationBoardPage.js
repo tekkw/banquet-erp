@@ -821,7 +821,7 @@
       const canonicalVenue = window.BANQUET_ERP_VENUE_UTILS?.normalizeVenueList?.(`${space.space_code || ""} ${space.space_name || ""}`)?.[0] || space.space_code || space.space_name;
       const live = window.BANQUET_ERP_LAYOUT_LIVE_ENGINE?.generate?.({ venue: canonicalVenue, people: parsed.people, layoutType: parsed.layoutType }, engineData, { question: text });
       if (live?.status === "GENERATED") { renderLiveLayoutRecommendations(live, text); return; }
-      if (live?.status && live.status !== "EXACT_STORED") { showMessage(live.message || "실시간 레이아웃을 생성하지 못했습니다.", true); return; }
+      if (live?.status && live.status !== "EXACT_STORED") { console.warn("live layout engine result", live.status, live.debug || {}); showMessage(live.message || "실시간 레이아웃을 생성하지 못했습니다.", true); return; }
     }
     if (!sameType.length) { showMessage(`${space.space_name}에 저장된 ${layoutRecommendations.layoutTypeLabel(parsed.layoutType)} 레이아웃이 없고 생성 규칙도 확인되지 않았습니다.`, true); return; }
     const ranked = layoutRecommendations.rankLayouts(parsed, sameType, 3);
