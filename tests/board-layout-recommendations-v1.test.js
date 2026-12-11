@@ -23,7 +23,8 @@ assert.strictEqual(api.normalizeLayoutType("O Shape"), "box_shape");
 const page = fs.readFileSync(path.join(__dirname, "../outputs/src/operationBoardPage.js"), "utf8");
 const html = fs.readFileSync(path.join(__dirname, "../outputs/board/index.html"), "utf8");
 assert(page.includes("space_id=in.(${memberIds.join(\",\")})"), "D: 선택 공간 ID로만 저장 레이아웃을 조회한다");
-assert(page.includes("저장된 ${layoutRecommendations.layoutTypeLabel(parsed.layoutType)} 레이아웃이 없습니다."), "E: 같은 공간·타입 후보가 없으면 명시적으로 안내한다");
+assert(page.includes("저장된 ${layoutRecommendations.layoutTypeLabel(parsed.layoutType)} 레이아웃이 없고 생성 규칙도 확인되지 않았습니다."), "E: 저장안과 생성 규칙이 모두 없으면 명시적으로 안내한다");
+assert(page.includes("BANQUET_ERP_LAYOUT_LIVE_ENGINE?.generate"), "E2: 정확한 저장안이 없으면 공용 실시간 엔진을 실행한다");
 assert(page.includes("../index.html?layoutPreview=${encodeURIComponent(layout.id)}"), "F: 기존 레이아웃 미리보기 진입점을 재사용한다");
 assert(page.includes("source_layout_id: layout.id"), "G: 승인된 현재 세팅에 source_layout_id를 저장한다");
 const submitStart = page.indexOf('aiForm.addEventListener("submit"');
@@ -32,7 +33,7 @@ assert(page.includes('queryType: "recommend_layouts"'));
 assert(page.includes('source: "manual_confirmed"'));
 assert(page.includes("data-layout-recommend-approve"), "현재 세팅 연결 전에 명시적 승인을 받는다");
 assert(/boardLayoutRecommendations\.js\?v=(?:1|layout-guidance-v3(?:-[12345678])?)/.test(html));
-assert(/operationBoardPage\.js\?v=(?:28-action-registry|layout-guidance-v3(?:-[12345678])?)/.test(html));
+assert(/operationBoardPage\.js\?v=(?:28-action-registry|layout-guidance-v3(?:-[12345678])?|layout-live-engine-v4)/.test(html));
 assert(page.includes('banquet-erp-events-cache-v6'));
 
 console.log("board layout recommendations v1 tests passed");

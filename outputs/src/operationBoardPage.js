@@ -779,6 +779,19 @@
     aiResult.innerHTML = `<section class="board-layout-recommendations"><p class="board-ai-status">${escapeHtml(answer)}</p>${cards}</section>`;
     rememberConversation(result.userText, answer); speakBoardReply(`가장 가까운 추천은 ${result.layouts[0].layout_name || "첫 번째 레이아웃"}입니다.`); finishFieldAiAnswer();
   }
+  function renderLiveLayoutRecommendations(result, text) {
+    pendingLayoutRecommendation = null;
+    const cards = (result.candidates || []).map((candidate) => `<article class="board-layout-recommendation-card board-live-layout-card"><button type="button" class="board-layout-image-button" data-layout-image="${escapeHtml(candidate.imageUrl)}" aria-label="${escapeHtml(candidate.title)} 도면 확대"><img src="${escapeHtml(candidate.imageUrl)}" alt="${escapeHtml(candidate.title)} 실시간 생성 배치도"></button><div><small>${escapeHtml(candidate.title)} · 실시간 엔진 계산</small><h3>${escapeHtml(candidate.reason)}</h3><p>${candidate.columns}열 × ${candidate.rows}줄 · 착석 ${candidate.tableCount}T · 1T ${candidate.seatsPerTable}석 · 총 ${candidate.totalSeats}석</p><p>임시 추천안 · 자동 저장 안 함</p></div></article>`).join("");
+    const answer = `${result.space.space_name} ${layoutRecommendations.layoutTypeLabel(result.request.layoutType)} ${result.request.people}명 임시 추천안입니다.`;
+    aiResult.innerHTML = `<section class="board-layout-recommendations"><p class="board-ai-status">${escapeHtml(answer)}</p>${cards}</section>`;
+    rememberConversation(text, answer); speakBoardReply(answer); finishFieldAiAnswer();
+  }
+  async function loadLiveLayoutEngineData(spaces, layouts, objects) {
+    const [floorplans, floorplanObjects, objectTypes, knowledge, venues] = await Promise.all([
+      request("venue_floorplans?select=*&is_active=eq.true&limit=300"), request("venue_floorplan_objects?select=*&is_active=eq.true&limit=3000"), request("layout_object_types?select=*&is_active=eq.true&limit=500"), request("ai_knowledge?select=*&status=eq.approved&order=updated_at.desc&limit=300"), request("venues?select=id,venue_name&limit=100")
+    ]);
+    return { spaces, layouts, floorplans, floorplanObjects, objectTypes, knowledge, venues, images: [], rules: [], objects, files: [] };
+  }
   async function handleLayoutRecommendation(text) {
     const parsedInput = layoutRecommendations.parseRequest(text);
     const spaces = await request("venue_spaces?select=id,space_name,space_code,floor&is_active=eq.true&order=space_name.asc");
@@ -789,7 +802,7 @@
     const normalizedQuestion = String(text || "").toLowerCase().replace(/\s+/g, ""); const registeredType = (layouts || []).map((layout) => ({ raw: layout.layout_type, normalized: layoutRecommendations.normalizeLayoutType(layout.layout_type) })).find((item) => item.normalized && (normalizedQuestion.includes(item.normalized.replace(/_/g, "")) || normalizedQuestion.includes(String(item.raw || "").toLowerCase().replace(/\s+/g, ""))))?.normalized || "";
     const explicitKnownType = ["school", "round", "u_shape", "box_shape", "t_shape", "group", "theater"].includes(parsedInput.layoutType) ? parsedInput.layoutType : registeredType;
     const parsed = { ...parsedInput, layoutType: explicitKnownType || layoutGuideContext?.layoutType || "", people: parsedInput.people ?? layoutGuideContext?.people ?? null };
-    const allIds = (layouts || []).map((layout) => layout.id); const allObjects = allIds.length ? await request(`venue_layout_objects?select=layout_id,object_type,seat_count&layout_id=in.(${allIds.join(",")})&is_active=eq.true`) : [];
+    const allIds = (layouts || []).map((layout) => layout.id); const allObjects = allIds.length ? await request(`venue_layout_objects?select=*&layout_id=in.(${allIds.join(",")})&is_active=eq.true`) : [];
     const objectInfo = (allObjects || []).reduce((map, row) => { const item = map[row.layout_id] ||= { seats: 0, seatingTables: 0, operationalTables: 0 }; item.seats += Number(row.seat_count || 0); if (seatingTableObject(row)) item.seatingTables += 1; else if (/table/i.test(String(row.object_type || ""))) item.operationalTables += 1; return map; }, {});
     const enrichedAll = (layouts || []).map((layout) => { const info = objectInfo[layout.id] || {}; const tableCount = inferredSeatingTables(layout, info); const operational = info.operationalTables || 0; const additional = Math.max(0, Number(layout.table_count || info.seatingTables || 0) - Number(tableCount || 0) - operational); return { ...layout, object_seats: info.seats || null, registered_table_count: layout.table_count, table_count: tableCount, additional_table_count: additional, operational_table_count: operational }; });
     if (!parsed.layoutType) {
@@ -802,7 +815,15 @@
     }
     layoutGuideContext = { space, people: parsed.people, layoutType: parsed.layoutType };
     const sameType = enrichedAll.filter((layout) => layoutRecommendations.normalizeLayoutType(layout.layout_type) === parsed.layoutType && (parsed.people == null || layoutRecommendations.capacity(layout) != null && layoutRecommendations.capacity(layout) >= parsed.people));
-    if (!sameType.length) { showMessage(`${space.space_name}에 저장된 ${layoutRecommendations.layoutTypeLabel(parsed.layoutType)} 레이아웃이 없습니다.`, true); return; }
+    const exactStored = sameType.find((layout) => layoutRecommendations.capacity(layout) === parsed.people);
+    if (!exactStored && parsed.people) {
+      const engineData = await loadLiveLayoutEngineData(spaces, layouts, allObjects);
+      const canonicalVenue = window.BANQUET_ERP_VENUE_UTILS?.normalizeVenueList?.(`${space.space_code || ""} ${space.space_name || ""}`)?.[0] || space.space_code || space.space_name;
+      const live = window.BANQUET_ERP_LAYOUT_LIVE_ENGINE?.generate?.({ venue: canonicalVenue, people: parsed.people, layoutType: parsed.layoutType }, engineData, { question: text });
+      if (live?.status === "GENERATED") { renderLiveLayoutRecommendations(live, text); return; }
+      if (live?.status && live.status !== "EXACT_STORED") { showMessage(live.message || "실시간 레이아웃을 생성하지 못했습니다.", true); return; }
+    }
+    if (!sameType.length) { showMessage(`${space.space_name}에 저장된 ${layoutRecommendations.layoutTypeLabel(parsed.layoutType)} 레이아웃이 없고 생성 규칙도 확인되지 않았습니다.`, true); return; }
     const ranked = layoutRecommendations.rankLayouts(parsed, sameType, 3);
     const previewIds = [...new Set(ranked.map((layout) => layout.preview_file_id).filter(Boolean))];
     const files = previewIds.length ? await request(`files?select=id,public_url,storage_path,bucket&id=in.(${previewIds.join(",")})`) : [];

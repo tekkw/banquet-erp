@@ -139,15 +139,18 @@
         "venue_layout_images?select=*&is_active=eq.true&order=updated_at.desc&limit=300",
         "layout_rules?select=*&is_active=eq.true&order=updated_at.desc&limit=300",
         "venue_layouts?select=*&is_active=eq.true&order=updated_at.desc&limit=300",
-        "venue_layout_objects?select=layout_id,object_type,seat_count,is_active&is_active=eq.true&limit=3000",
+        "venue_layout_objects?select=*&is_active=eq.true&limit=3000",
         "ai_knowledge?select=*&status=eq.approved&order=updated_at.desc&limit=300",
         "venues?select=id,venue_name&limit=100",
         "venue_spaces?select=id,space_name,space_code&limit=200",
         "files?select=id,public_url,original_filename&limit=500",
+        "venue_floorplans?select=*&is_active=eq.true&limit=300",
+        "venue_floorplan_objects?select=*&is_active=eq.true&limit=3000",
+        "layout_object_types?select=*&is_active=eq.true&limit=500",
       ];
-      const [images, rules, layouts, objects, knowledge, venues, spaces, files] = await Promise.all(requests.map((url) => supabaseRequest(url).catch((error) => { console.warn("layout guidance source skipped", { url, error }); return []; })));
+      const [images, rules, layouts, objects, knowledge, venues, spaces, files, floorplans, floorplanObjects, objectTypes] = await Promise.all(requests.map((url) => supabaseRequest(url).catch((error) => { console.warn("layout guidance source skipped", { url, error }); return []; })));
       const normalizedKnowledge = (knowledge || []).map((row) => { const meta = setupManualMetadata(row); if (row.predicate === "confirmed_setup_manual" && meta.source === "AI_CHAT_MANUAL" && meta.status === "CONFIRMED" && !meta.knowledgeType) return { ...row, original_answer: JSON.stringify({ ...meta, knowledgeType: "SETUP_MANUAL", manualKey: window.BANQUET_ERP_LAYOUT_GUIDANCE?.manualKey?.(meta) }) }; return row; });
-      return { images, rules, layouts, objects, knowledge: normalizedKnowledge, venues, spaces, files };
+      return { images, rules, layouts, objects, knowledge: normalizedKnowledge, venues, spaces, files, floorplans, floorplanObjects, objectTypes };
     }
 
     function setupManualMetadata(row) {
@@ -225,7 +228,8 @@
     async function answerLayoutGuidance(question) {
       const guidance = window.BANQUET_ERP_LAYOUT_GUIDANCE;
       if (!guidance?.matches(question, layoutGuidanceContext)) return null;
-      const result = guidance.answer(question, await loadLayoutGuidanceData(), layoutGuidanceContext);
+      const data = await loadLayoutGuidanceData();
+      const result = guidance.answer(question, data, layoutGuidanceContext);
       layoutGuidanceContext = result.context || layoutGuidanceContext;
       if (result.intent === "SETUP_RULE_TEACH") {
         if (!state.isAdminUser?.()) return { text: "세팅 규칙 등록은 관리자만 할 수 있습니다." };
@@ -242,6 +246,11 @@
         return { text: `${description}\n확정 전까지 기준으로 사용하지 않습니다.`, meta: { saveSuggestion: { id: `layout-manual-${Date.now()}`, type: "layout_manual", table: "ai_knowledge", tableLabel: "세팅 매뉴얼", title: "새 세팅 기준 등록", description, question, answer: description, parsed, status: "pending" } } };
       }
       if (result.intent === "LAYOUT_TYPE_CHOICES") return { text: result.text, meta: { layoutChoices: { venue: window.BANQUET_ERP_VENUE_UTILS?.venueLabel?.(result.context?.venue) || result.context?.venue, people: result.context?.people, choices: result.choices || [] } } };
+      if (result.context?.people && result.context?.layoutType) {
+        const live = window.BANQUET_ERP_LAYOUT_LIVE_ENGINE?.generate?.(result.context, data, { question });
+        if (live?.status === "GENERATED") return { text: `${window.BANQUET_ERP_VENUE_UTILS?.venueLabel?.(result.context.venue) || result.context.venue} ${guidance.layoutTypeLabel(result.context.layoutType)} ${result.context.people}명 임시 추천안입니다. 저장하지 않았습니다.`, meta: { liveLayout: live } };
+        if (live && !["EXACT_STORED", "RULE_MISSING"].includes(live.status)) return { text: live.message || result.text };
+      }
       const manual = result.manual;
       return { text: result.text, meta: manual ? { layoutCard: { venue: window.BANQUET_ERP_VENUE_UTILS?.venueLabel?.(manual.venue) || manual.venue, layoutType: guidance.layoutTypeLabel(manual.layoutType), title: `${window.BANQUET_ERP_VENUE_UTILS?.venueLabel?.(manual.venue) || manual.venue} ${guidance.layoutTypeLabel(manual.layoutType)}`, imageUrl: manual.imageUrl, imageMatch: manual.imageMatch, imageDifference: manual.imageDifference, rows: manual.rows, columns: manual.columns, baseTableCount: manual.baseTableCount, extraTables: manual.extraTables, additionalTableCount: manual.additionalTableCount, operationalTableCount: manual.operationalTableCount, tableCount: manual.tableCount, seatsPerTable: manual.seatsPerTable, totalSeats: manual.totalSeats, layoutId: manual.layoutId } } : {} };
     }
@@ -394,7 +403,7 @@
       const loadingMessage = appendChatMessage("assistant", "답변을 생성하는 중입니다...");
       try {
         const manualQuestion = window.erpConversationAgent.isSettingManualQuestion(question, lastSettingManualContext);
-        const layoutAnswer = !manualQuestion ? await answerLayoutGuidance(question) : null; if (layoutAnswer) { const bubble = loadingMessage.querySelector(".chat-bubble"); bubble.textContent = layoutAnswer.text; if (layoutAnswer.meta?.layoutChoices) bubble.append(createLayoutTypeChoicesCard(layoutAnswer.meta.layoutChoices, false)); if (layoutAnswer.meta?.layoutCard) bubble.append(createLayoutGuidanceCard(layoutAnswer.meta.layoutCard)); return; }
+        const layoutAnswer = !manualQuestion ? await answerLayoutGuidance(question) : null; if (layoutAnswer) { const bubble = loadingMessage.querySelector(".chat-bubble"); bubble.textContent = layoutAnswer.text; if (layoutAnswer.meta?.layoutChoices) bubble.append(createLayoutTypeChoicesCard(layoutAnswer.meta.layoutChoices, false)); if (layoutAnswer.meta?.layoutCard) bubble.append(createLayoutGuidanceCard(layoutAnswer.meta.layoutCard)); if (layoutAnswer.meta?.liveLayout) bubble.append(createLiveLayoutCards(layoutAnswer.meta.liveLayout)); return; }
         const analyticsAnswer = !manualQuestion ? answerEventOrderAnalytics(question) : ""; if (analyticsAnswer) { loadingMessage.querySelector(".chat-bubble").textContent = analyticsAnswer; return; }
         const autopilotContextAnswer = !manualQuestion ? await answerAutopilotContext(question) : ""; if (autopilotContextAnswer) { loadingMessage.querySelector(".chat-bubble").textContent = autopilotContextAnswer; return; }
         if (!manualQuestion && window.BANQUET_ERP_OPERATIONS_AUTOPILOT?.matchesCommand(question)) { loadingMessage.remove(); await runOperationsAutopilot({ force: true }); return; }
@@ -578,6 +587,7 @@
       }
       if (meta?.layoutChoices) bubble.append(createLayoutTypeChoicesCard(meta.layoutChoices, true));
       if (meta?.layoutCard) bubble.append(createLayoutGuidanceCard(meta.layoutCard));
+      if (meta?.liveLayout) bubble.append(createLiveLayoutCards(meta.liveLayout));
       if (meta?.autopilot) renderAutopilotCards(meta.autopilot, bubble);
       if (meta?.error) row.classList.add("error");
       row.append(bubble);
@@ -592,6 +602,20 @@
       const title = document.createElement("strong"); title.textContent = card.title;
       const summary = document.createElement("span"); summary.textContent = [card.columns && card.rows ? `${card.columns}열 × ${card.rows}줄` : "", card.baseTableCount != null ? `기본 ${card.baseTableCount}T` : "", card.extraTables ? `추가 착석 ${card.extraTables}T` : "", card.additionalTableCount ? `추가 ${card.additionalTableCount}T(용도 미확인)` : "", card.operationalTableCount ? `운영용 ${card.operationalTableCount}T 별도` : "", card.seatsPerTable ? `1T ${card.seatsPerTable}석` : "", card.totalSeats != null ? `총 ${card.totalSeats}석` : ""].filter(Boolean).join(" · ");
       body.append(title, summary); if (card.imageMatch === "reference") { const note = document.createElement("small"); note.className = "ai-layout-image-reference"; note.textContent = `참고 이미지 · ${card.imageDifference || "추천안과 세부 구성이 다릅니다."}`; body.append(note); } wrap.append(body); return wrap;
+    }
+
+    function createLiveLayoutCards(result) {
+      const wrap = document.createElement("section"); wrap.className = "ai-live-layout-cards";
+      (result.candidates || []).forEach((candidate) => {
+        const card = document.createElement("article"); card.className = "ai-layout-guidance-card ai-live-layout-card";
+        const imageButton = document.createElement("button"); imageButton.type = "button"; imageButton.className = "ai-layout-image-button"; imageButton.setAttribute("aria-label", `${candidate.title} 도면 확대`);
+        const image = document.createElement("img"); image.src = candidate.imageUrl; image.alt = `${candidate.title} 실시간 생성 배치도`; imageButton.append(image); imageButton.onclick = () => window.open(candidate.imageUrl, "_blank", "noopener");
+        const body = document.createElement("div"); const title = document.createElement("strong"); title.textContent = `${candidate.title} · ${candidate.reason}`;
+        const summary = document.createElement("p"); summary.textContent = `${candidate.columns}열 × ${candidate.rows}줄 · 착석 ${candidate.tableCount}T · 1T ${candidate.seatsPerTable}석 · 총 ${candidate.totalSeats}석`;
+        const status = document.createElement("small"); status.textContent = "실시간 엔진 계산 · 임시 추천안 · 자동 저장 안 함";
+        body.append(title, summary, status); card.append(imageButton, body); wrap.append(card);
+      });
+      return wrap;
     }
 
     function createLayoutTypeChoicesCard(card, pageMode) {
