@@ -13,7 +13,7 @@ const window = {
     frontDirection: () => "top",
     generateSchoolLayout: (plan) => Array.from({ length: plan.tableCount }, (_, i) => ({ objectType: "seminar_table", label: `T${i}`, x: 1000 + i % 3 * 2000, y: 1500 + Math.floor(i / 3) * 1000, widthM: 1.8, heightM: .45, rotation: 0, metadata: { generatedBy: "layout_ai" } })).concat(Array.from({ length: plan.totalSeats }, (_, i) => ({ objectType: "chair", label: `C${i}`, x: 500, y: 500, widthM: .45, heightM: .45, rotation: 0, metadata: { generatedBy: "layout_ai" } }))),
     generateRoundLayout: () => [],
-    validateGeneratedLayout: (objects, room, fixed, plan) => ({ valid: objects.filter(o=>o.objectType==="seminar_table").length === plan.tableCount, errors: [], warnings: [] }),
+    validateGeneratedLayout: (objects, room, fixed, plan) => ({ valid: !fixed.some(o=>o.objectType==="hall_outline") && objects.filter(o=>o.objectType==="seminar_table").length === plan.tableCount, errors: [], warnings: [] }),
     resolveSchoolTargetPlan: (plan) => ({ ...plan, columns: 3, rows: 6, seatsPerTable: 3, tableCount: 17, totalSeats: 51 }),
     calculateSchoolSpacingProfile: () => null,
     mergeSchoolSpacingProfiles: () => null,
@@ -21,7 +21,7 @@ const window = {
   },
 };
 vm.runInNewContext(fs.readFileSync("outputs/src/layoutLiveEngine.js", "utf8"), { window, console, encodeURIComponent });
-const data = { spaces:[{id:"b1",space_code:"BURANO_1",space_name:"3F 부라노 I"}], layouts:[], floorplans:[{id:"fp",space_id:"b1",actual_width:20,actual_height:20,is_active:true}], floorplanObjects:[], objectTypes:[], knowledge:[] };
+const data = { spaces:[{id:"b1",space_code:"BURANO_1",space_name:"3F 부라노 I"}], layouts:[], floorplans:[{id:"fp",space_id:"b1",actual_width:20,actual_height:20,is_active:true}], floorplanObjects:[{floorplan_id:"fp",object_type:"hall_outline",label:"부라노1",x:0,y:0,width:1,height:1,is_active:true}], objectTypes:[], knowledge:[] };
 const generated = window.BANQUET_ERP_LAYOUT_LIVE_ENGINE.generate({venue:"BURANO_1",people:50,layoutType:"CLASSROOM"}, data);
 assert.equal(generated.status,"GENERATED");
 assert.equal(generated.autoSaved,false);
