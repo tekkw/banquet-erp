@@ -2696,12 +2696,12 @@ select {
     overflow-y: auto;
   }
 }
-.ai-layout-guidance-card { display: grid; gap: 10px; margin-top: 12px; overflow: hidden; border: 1px solid var(--theme-border, #d9dee6); border-radius: 14px; background: var(--panel-bg, #fff); }
+.ai-layout-guidance-card { display: grid; gap: 10px; margin-top: 12px; overflow: hidden; border: 1px solid #d9dee6; border-radius: 14px; background: #fff; color: #182230; }
 .ai-layout-guidance-card img { display: block; width: 100%; max-height: 260px; object-fit: contain; background: #f4f6f8; }
 .ai-layout-guidance-card > div { display: grid; gap: 4px; padding: 12px 14px; }
 .ai-layout-guidance-card span { color: var(--text-secondary, #667085); font-size: 13px; }
-.ai-layout-guidance-card strong { color: var(--text-primary, #182230); }
-.ai-layout-guidance-card p { margin: 0; color: var(--text-primary, #344054); }
-.ai-layout-guidance-card small { color: var(--text-secondary, #667085); }
+.ai-layout-guidance-card strong { color: #182230 !important; }
+.ai-layout-guidance-card p { margin: 0; color: #344054 !important; }
+.ai-layout-guidance-card small, .ai-layout-guidance-card span { color: #667085 !important; }
 .ai-live-layout-cards { display: grid; gap: 12px; min-width: 0; }
 .ai-live-layout-card { min-width: 0; }
