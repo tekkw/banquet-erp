@@ -584,7 +584,7 @@
     const knownType = ["school", "round", "u_shape", "box_shape", "t_shape", "group", "theater"].includes(parsed.layoutType);
     const currentLayoutContext = typeof layoutGuideContext === "undefined" ? null : layoutGuideContext;
     const hasVenue = /(부라노|컨벤션|카프리|페스타|포이어|foyer)/i.test(text) || Boolean(currentLayoutContext?.space);
-    return hasVenue && ((knownType && /(추천|레이아웃|배치|세팅|보여|알려|바꿔)/i.test(text)) || (/\d+\s*(?:명|석)/.test(text) && /(추천|레이아웃|배치|세팅|어떻게|이면)/i.test(text)) || (Boolean(currentLayoutContext) && (knownType || /\d+\s*명이면|로\s*바꿔/.test(text))));
+    return hasVenue && ((knownType && /(추천|레이아웃|배치|세팅|보여|알려|바꿔)/i.test(text)) || (/\d+\s*(?:명|석)/.test(text) && /(추천|레이아웃|배치|세팅|어떻게|이면)/i.test(text)) || (Boolean(currentLayoutContext) && (knownType || /\d+\s*(?:명|석)(?:이면|은|으로|기준)?|로\s*바꿔|다과|커피\s*테이블|뷔페/.test(text))));
   }
   function isDirectLayoutGuideRequest(text) { return Boolean(venueTerm(text) && /\d+\s*(?:명|석)/.test(text) && /세팅|배치|레이아웃|어떻게/.test(text) && !/(?:오늘|내일|다음\s*주).*몇|행사.*(?:몇\s*명|몇\s*건)/.test(text)); }
   function isSettingAdvisorRequest(text) {
