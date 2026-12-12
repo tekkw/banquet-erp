@@ -1,6 +1,6 @@
 (function registerLayoutLiveEngine(global) {
   const text = (value) => String(value || "");
-  const number = (value, fallback = 0) => Number.isFinite(Number(value)) ? Number(value) : fallback;
+  const number = (value, fallback = 0) => value == null || value === "" ? fallback : Number.isFinite(Number(value)) ? Number(value) : fallback;
   const esc = (value) => text(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
   function canonical(value) { return global.BANQUET_ERP_VENUE_UTILS?.normalizeVenue?.(value) || text(value); }
@@ -12,7 +12,7 @@
   function master(data, type, fallback) { const row = (data.objectTypes || []).find((item) => item.is_active !== false && item.object_type === type); return { id: row?.id || "", widthMm: number(row?.default_width_m, fallback[0]) * 1000, heightMm: number(row?.default_height_m, fallback[1]) * 1000, displayShape: row?.display_shape || fallback[2] }; }
   function makeMasters(data) { return { table: master(data, "seminar_table", [1.8, .45, "rect"]), roundTable: master(data, "round_table", [1.8, 1.8, "circle"]), chair: master(data, "chair", [.45, .45, "rect"]) }; }
   function exactStoredLayout(request, data) { const wantedVenue = canonical(request.venue); const wantedType = layoutType(request.layoutType); const maps = new Map((data.spaces || []).map((row) => [row.id, canonical(`${row.space_code || ""} ${row.space_name || ""}`)])); return (data.layouts || []).find((row) => row.is_active !== false && maps.get(row.space_id) === wantedVenue && layoutType(row.layout_type) === wantedType && number(row.setup_capacity || row.max_people) === number(request.people)); }
-  function planVariants(request, rule, anchors, engine) { const target = number(request.people); let generated = global.BANQUET_ERP_LAYOUT_GUIDANCE?.generateSetupCandidates?.(rule) || [];
+  function planVariants(request, rule, anchors, engine) { const target = number(request.people); let generated = rule ? global.BANQUET_ERP_LAYOUT_GUIDANCE?.generateSetupCandidates?.(rule) || [] : [];
     if (!generated.length && layoutType(request.layoutType) === "school") {
       const base = engine.resolveSchoolTargetPlan({ targetPeople: target, capacityMode: "at_least", layoutType: "school" }, anchors);
       generated = base?.tableCount ? [base, ...[2,3].filter(seats=>seats!==base.seatsPerTable).map(seatsPerTable=>{const columns=base.columns||3;const tableCount=Math.ceil(target/seatsPerTable);const rows=Math.ceil(tableCount/columns);return {columns,rows,seatsPerTable,tableCount,baseTableCount:tableCount,capacity:tableCount*seatsPerTable};})] : [];
