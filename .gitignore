@@ -8,3 +8,12 @@ backups/
 .DS_Store
 Thumbs.db
 
+# Android wrapper build outputs and local signing material
+android-app/node_modules/
+android-app/www/
+android-app/android/.gradle/
+android-app/android/local.properties
+android-app/android/app/build/
+android-app/*.jks
+android-app/*.keystore
+

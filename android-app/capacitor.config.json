@@ -1,0 +1,26 @@
+{
+  "appId": "com.venezia.banquet",
+  "appName": "베네치아 연회",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#081a2b"
+  },
+  "server": {
+    "androidScheme": "https",
+    "allowNavigation": [
+      "*.supabase.co",
+      "*.supabase.in"
+    ]
+  },
+  "plugins": {
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#081a2b"
+    },
+    "Keyboard": {
+      "resize": "body",
+      "resizeOnFullScreen": true
+    }
+  }
+}

@@ -1,0 +1,22 @@
+:root { color-scheme: dark; font-family: Pretendard, "Noto Sans KR", system-ui, sans-serif; background: #081a2b; }
+* { box-sizing: border-box; }
+html, body { width: 100%; min-width: 0; max-width: 100vw; height: 100%; margin: 0; overflow: hidden; background: #081a2b; }
+body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding-top: env(safe-area-inset-top); }
+.app-header { width: 100vw; min-width: 0; min-height: 54px; display: flex; align-items: center; gap: 11px; padding: 8px 15px; color: #f6f8fb; border-bottom: 1px solid rgba(211,171,67,.3); background: #081a2b; }
+.brand-mark { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid #d3ab43; border-radius: 11px; color: #d3ab43; font: 800 13px Georgia, serif; }
+.app-header div:last-child { display: grid; gap: 1px; }
+.app-header strong { font-size: 15px; letter-spacing: -.01em; }
+.app-header small { color: #d3ab43; font-size: 11px; }
+.app-content { position: relative; width: 100vw; min-width: 0; min-height: 0; overflow: hidden; background: #f4f6f9; }
+#appFrame { display: block; width: 100%; height: 100%; border: 0; background: #f4f6f9; }
+.loading { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; color: #536272; background: #f4f6f9; transition: opacity .18s; }
+.loading.hidden { opacity: 0; pointer-events: none; }
+.loading span { width: 28px; height: 28px; border: 3px solid #d6dce3; border-top-color: #b58b27; border-radius: 50%; animation: spin .8s linear infinite; }
+.loading p { margin: 0; font-size: 13px; }
+.app-nav { width: 100vw; min-width: 0; max-width: 100vw; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 5px 4px calc(5px + env(safe-area-inset-bottom)); overflow: hidden; border-top: 1px solid rgba(211,171,67,.28); background: #081a2b; }
+.app-nav button { min-width: 0; min-height: 52px; display: grid; place-items: center; align-content: center; gap: 3px; padding: 3px; color: #8fa0b2; border: 0; background: transparent; }
+.app-nav button span { font-size: 20px; line-height: 1; }
+.app-nav button strong { max-width: 100%; overflow: hidden; font-size: 11px; font-weight: 650; white-space: nowrap; text-overflow: ellipsis; }
+.app-nav button.active { color: #e1b94f; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-height: 620px) { .app-header { min-height: 46px; padding-block: 5px; } .brand-mark { width: 32px; height: 32px; } .app-nav button { min-height: 46px; } }

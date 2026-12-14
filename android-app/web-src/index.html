@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#081a2b">
+  <title>베네치아 연회</title>
+  <link rel="stylesheet" href="./app.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand-mark" aria-hidden="true">VE</div>
+    <div><strong>베네치아 연회</strong><small id="screenLabel">운영보드</small></div>
+  </header>
+  <main class="app-content">
+    <iframe id="appFrame" title="베네치아 연회 운영 화면" src="./web/board/index.html" allow="camera; microphone; clipboard-read; clipboard-write" referrerpolicy="same-origin"></iframe>
+    <div id="loading" class="loading"><span></span><p>운영 데이터를 불러오는 중입니다.</p></div>
+  </main>
+  <nav class="app-nav" aria-label="앱 주 메뉴">
+    <button type="button" class="active" data-route="board"><span>▦</span><strong>운영보드</strong></button>
+    <button type="button" data-route="calendar"><span>□</span><strong>캘린더</strong></button>
+    <button type="button" data-route="upload"><span>▤</span><strong>이벤오더</strong></button>
+    <button type="button" data-route="ai"><span>✦</span><strong>AI 비서</strong></button>
+  </nav>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

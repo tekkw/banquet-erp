@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">베네치아 연회</string>
+    <string name="title_activity_main">베네치아 연회</string>
+    <string name="package_name">com.venezia.banquet</string>
+    <string name="custom_url_scheme">com.venezia.banquet</string>
+</resources>
