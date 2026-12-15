@@ -8,6 +8,13 @@
     if (layoutType === "round" && /스크린\s*없이/.test(source)) round.screen = false;
     return Object.keys(round).length ? {round} : undefined;
   }
+  function planSummary(plan) {
+    const parts = [];
+    if (Number.isFinite(plan.twoSeatTables)) parts.push("2석 " + plan.twoSeatTables + "T");
+    if (Number.isFinite(plan.threeSeatTables)) parts.push("3석 " + plan.threeSeatTables + "T");
+    if (!parts.length && Number.isFinite(plan.seatsPerTable)) parts.push("테이블당 " + plan.seatsPerTable + "석");
+    return ["테이블 " + plan.tableCount + "T", ...parts, "총 " + plan.totalSeats + "석"].join(" · ");
+  }
   function recommend(input, engine = root.BanquetLayoutEngine) {
     if (!engine || engine.ENGINE_VERSION !== "1.7.0") return {status:"ENGINE_UNAVAILABLE", message:"레이아웃 엔진 V1.7.0을 불러오지 못했습니다."};
     const hall = root.BANQUET_ERP_VENUE_UTILS?.normalizeVenue?.(input?.venue) || input?.venue;
@@ -27,10 +34,10 @@
     const candidates = plans.flatMap((plan, index) => {
       if (!plan?.objects?.length) return [];
       const title = index ? "B안" : "A안";
-      const svg = engine.renderSvg(engine.getHall(hall), plan.objects, {title: title + " · " + (plan.label || ""), lines: response.reasons || []});
-      return [{...plan, variant:index ? "B" : "A", title, reason:plan.label, totalSeats:plan.totalSeats ?? plan.seats, tableCount:plan.tableCount ?? plan.tables, objects:plan.objects, imageUrl:"data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg), temporary:true, dataStatus:response.dataStatus}];
+      const svg = engine.renderSvg(engine.getHall(hall), plan.objects, {title: title, lines: response.reasons || []});
+      return [{...plan, variant:index ? "B" : "A", title, reason:layoutType === "school" ? (index ? "대체안 1" : "권장안") : plan.label, totalSeats:plan.totalSeats ?? plan.seats, tableCount:plan.tableCount ?? plan.tables, objects:plan.objects, imageUrl:"data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg), temporary:true, dataStatus:response.dataStatus}];
     });
     return {status:candidates.length ? "GENERATED" : "NO_PLAN", message:response.statusReason || "추천안이 없습니다.", candidates, response, temporary:true, autoSaved:false};
   }
-  root.BANQUET_ERP_GROKBOT = Object.freeze({recommend, types});
+  root.BANQUET_ERP_GROKBOT = Object.freeze({recommend, types, planSummary});
 })(typeof window !== "undefined" ? window : globalThis);
