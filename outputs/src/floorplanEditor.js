@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Role:
  * - Provides the first object-based venue floorplan editor.
  * - The background floorplan image is stored once, while doors, pillars, screens,
@@ -1424,8 +1424,53 @@
       workspaceObjects = workspaceObjects.filter((object) => isWorkspaceBaseObject(object) || Number(object.metadata?.row) !== removedRow).map((object) => command.edge === "first" && !isWorkspaceBaseObject(object) && Number(object.metadata?.row) > 1 ? { ...object, metadata: { ...object.metadata, row: Number(object.metadata.row) - 1 } } : object);
       layoutAiPlan = updateLayoutAiPlan({ ...layoutAiPlan, rows: Number(layoutAiPlan.rows) - 1 }); refreshLayoutAiValidation(); markWorkspaceDirty(); renderWorkspace(); appendLayoutAiTurn(text, `${command.edge === "first" ? "첫" : "마지막"} 줄을 제거했습니다.`); renderLayoutAiPanel();
     }
+    let grokbotInput = null;
+    async function previewGrokbotLayout(input, text, candidateIndex = 0) {
+      const result = window.BANQUET_ERP_GROKBOT?.recommend({...input, question:text});
+      if (result?.status !== "GENERATED") throw new Error(result?.message || "엔진 추천을 만들지 못했습니다.");
+      await ensureLayoutAiSpace(text);
+      if (!workspaceFloorplanRecord?.id) throw new Error("기본 도면을 먼저 선택해주세요.");
+      if (currentAutoGridVenue() !== result.response.hallCode) throw new Error("요청한 행사장의 도면을 선택해주세요.");
+      const plan = result.candidates[candidateIndex];
+      if (!plan) throw new Error("해당 대체안이 없습니다.");
+      const fixed = workspaceObjects.filter(isWorkspaceBaseObject);
+      const session = "grokbot_" + Date.now();
+      const generated = plan.objects.map((o, i) => ({
+        instanceId: session + "_" + i, objectType:o.objectType, label:o.label,
+        displayShape:o.objectType === "round_table" ? "circle" : "rect",
+        x:o.xMm + workspaceGeometryOffset.x, y:o.yMm + workspaceGeometryOffset.y,
+        widthM:o.widthMm / 1000, heightM:o.heightMm / 1000, rotation:o.rotation || 0,
+        seatCount:o.seatCount || o.seatsAtTable || 0, zIndex:getWorkspaceMaxZIndex() + i + 1,
+        metadata:{generatedBy:"grokbot_v1.7.0", generationSessionId:session, engineObjectId:o.id,
+          xMm:o.xMm + workspaceGeometryOffset.x, yMm:o.yMm + workspaceGeometryOffset.y,
+          widthMm:o.widthMm, heightMm:o.heightMm, verification:"CALCULATED_UNVERIFIED"}
+      }));
+      pushWorkspaceHistory();
+      grokbotInput = {...input};
+      layoutAiPlan = {...plan, layoutType:input.layoutType, spaceName:result.response.hallCode};
+      layoutAiValidation = {valid:Boolean(plan.valid ?? plan.validation?.valid), errors:(plan.errors || plan.validation?.errors || []).map(x=>x.message || String(x)), warnings:(plan.warnings || plan.validation?.warnings || []).map(x=>x.message || String(x))};
+      workspaceObjects = [...fixed, ...generated];
+      workspaceActiveLayout = null;
+      markWorkspaceDirty(); renderWorkspace();
+      appendLayoutAiTurn(text, plan.title + " 미리보기 · CALCULATED_UNVERIFIED");
+      renderLayoutAiPanel();
+    }
     async function applyLayoutAiCommand(text) {
       try {
+        if (grokbotInput && /^(?:A|B)안\s*(?:보기|선택)?$/i.test(text.trim())) {
+          await previewGrokbotLayout(grokbotInput, text, /^B/i.test(text.trim()) ? 1 : 0); return;
+        }
+        const parsedGrokbot = window.BANQUET_ERP_LAYOUT_GUIDANCE?.parseQuestion(text);
+        if (parsedGrokbot?.venue && parsedGrokbot?.layoutType && parsedGrokbot?.people && !parsedGrokbot.teach) {
+          await previewGrokbotLayout(parsedGrokbot, text); return;
+        }
+        if (grokbotInput && /(?:명|석)\s*(?:으로|으로\s*변경|으로\s*수정)/.test(text)) {
+          const people = Number(text.match(/(\d+)\s*(?:명|석)/)?.[1]);
+          if (people) { await previewGrokbotLayout({...grokbotInput, people}, text); return; }
+        }
+        if (grokbotInput && parseLayoutAiEditCommand(text, layoutAiPlan) && !/저장|검증|취소|undo/i.test(text)) {
+          appendLayoutAiTurn(text, "원본 엔진이 지원하는 행사장, 유형, 인원 조건으로 다시 요청해주세요."); renderLayoutAiPanel(); return;
+        }
         if (isAutoGridIntentCommand(text)) { await applyAutoGridIntentCommand(text); return; }
         const edit = parseLayoutAiEditCommand(text, layoutAiPlan);
         if (edit?.type === "save") { openLayoutAiSaveModal(); return; }
@@ -1456,7 +1501,7 @@
       history.scrollTop = history.scrollHeight;
       layoutAiPanel.querySelector("[data-layout-ai-save]").disabled = !layoutAiValidation?.valid; layoutAiPanel.querySelector("[data-layout-ai-undo]").disabled = !workspaceUndoStack.length; layoutAiPanel.querySelector("[data-layout-ai-reset]").disabled = !layoutAiPlan;
     }
-    function resetLayoutAiDraft() { if (layoutAiPlan) { pushWorkspaceHistory(); workspaceObjects = workspaceObjects.filter((object) => object.metadata?.generatedBy !== "layout_ai"); } layoutAiPlan = null; layoutAiValidation = null; layoutAiSessionId = ""; pendingLayoutInfo = null; markWorkspaceDirty(); renderWorkspace(); renderLayoutAiPanel(); }
+    function resetLayoutAiDraft() { if (layoutAiPlan) { pushWorkspaceHistory(); workspaceObjects = workspaceObjects.filter((object) => !["layout_ai", "grokbot_v1.7.0"].includes(object.metadata?.generatedBy)); } layoutAiPlan = null; layoutAiValidation = null; layoutAiSessionId = ""; pendingLayoutInfo = null; markWorkspaceDirty(); renderWorkspace(); renderLayoutAiPanel(); }
 
     function bindWorkspaceEvents() {
       initializeLayoutAiPanel();
