@@ -1447,7 +1447,7 @@
       }));
       pushWorkspaceHistory();
       grokbotInput = {...input};
-      layoutAiPlan = {...plan, layoutType:input.layoutType, spaceName:result.response.hallCode};
+      layoutAiPlan = {...plan, grokbot:true, layoutType:input.layoutType, spaceName:result.response.hallCode};
       layoutAiValidation = {valid:Boolean(plan.valid ?? plan.validation?.valid), errors:(plan.errors || plan.validation?.errors || []).map(x=>x.message || String(x)), warnings:(plan.warnings || plan.validation?.warnings || []).map(x=>x.message || String(x))};
       workspaceObjects = [...fixed, ...generated];
       workspaceActiveLayout = null;
@@ -1495,7 +1495,7 @@
     }
     function renderLayoutAiPanel() {
       if (!layoutAiPanel) return; const result = layoutAiPanel.querySelector("[data-layout-ai-result]"); const history = layoutAiPanel.querySelector("[data-layout-ai-history]");
-      if (layoutAiPlan) result.innerHTML = `<div class="layout-ai-summary"><span>AI 생성안</span><span>${escapeHtml(layoutAiPlan.spaceName || "")}</span><span>${layoutAiPlan.layoutType === "round" ? "라운드" : "스쿨식"} ${layoutAiPlan.columns}×${layoutAiPlan.rows}</span><span>${layoutAiPlan.tableCount}T</span><span>${layoutAiPlan.totalSeats}석</span></div>${layoutAiValidation?.errors.length ? `<p class="layout-ai-errors">${escapeHtml(layoutAiValidation.errors.slice(0, 3).join(" · "))}</p>` : ""}${layoutAiValidation?.warnings.length ? `<p class="layout-ai-warnings">${escapeHtml(layoutAiValidation.warnings.slice(0, 3).join(" · "))}</p>` : `<p>${layoutAiValidation?.valid ? "검증 완료" : ""}</p>`}`;
+      if (layoutAiPlan) result.innerHTML = `<div class="layout-ai-summary"><span>AI 생성안</span><span>${escapeHtml(layoutAiPlan.spaceName || "")}</span>${layoutAiPlan.grokbot ? "<span>" + escapeHtml(window.BANQUET_ERP_GROKBOT.planSummary(layoutAiPlan)) + "</span>" : "<span>" + (layoutAiPlan.layoutType === "round" ? "라운드" : "스쿨식") + " " + layoutAiPlan.columns + "×" + layoutAiPlan.rows + "</span><span>" + layoutAiPlan.tableCount + "T</span><span>" + layoutAiPlan.totalSeats + "석</span>"}</div>${layoutAiValidation?.errors.length ? `<p class="layout-ai-errors">${escapeHtml(layoutAiValidation.errors.slice(0, 3).join(" · "))}</p>` : ""}${layoutAiValidation?.warnings.length ? `<p class="layout-ai-warnings">${escapeHtml(layoutAiValidation.warnings.slice(0, 3).join(" · "))}</p>` : `<p>${layoutAiValidation?.valid ? "검증 완료" : ""}</p>`}`;
       else result.textContent = "현재 draft를 대화로 생성·수정할 수 있습니다.";
       history.innerHTML = layoutAiConversation.slice(-10).map((turn) => `<div class="layout-ai-message user">${escapeHtml(turn.user)}</div><div class="layout-ai-message assistant">${escapeHtml(turn.answer)}</div>`).join("");
       history.scrollTop = history.scrollHeight;
