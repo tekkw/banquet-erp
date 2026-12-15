@@ -16,6 +16,10 @@ async function configureNativeChrome() {
   try {
     await Keyboard?.setResizeMode({ mode: "body" });
   } catch {}
+  Keyboard?.addListener("keyboardWillShow", () => document.body.classList.add("keyboard-open"));
+  Keyboard?.addListener("keyboardDidShow", () => document.body.classList.add("keyboard-open"));
+  Keyboard?.addListener("keyboardWillHide", () => document.body.classList.remove("keyboard-open"));
+  Keyboard?.addListener("keyboardDidHide", () => document.body.classList.remove("keyboard-open"));
 }
 
 function activate(route) {

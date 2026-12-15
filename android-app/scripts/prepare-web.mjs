@@ -16,6 +16,11 @@ await cp(resolve(appRoot, "web-src"), webRoot, { recursive: true });
 for (const relativePath of ["web/index.html", "web/board/index.html"]) {
   const filePath = resolve(webRoot, relativePath);
   const html = await readFile(filePath, "utf8");
-  await writeFile(filePath, html.replace("</head>", "  <script src=\"/native-compat.js\"></script>\n</head>"));
+  const androidBridge = [
+    "  <link rel=\"stylesheet\" href=\"/android-context.css\">",
+    "  <script src=\"/android-context.js\"></script>",
+    "  <script src=\"/native-compat.js\"></script>"
+  ].join("\n");
+  await writeFile(filePath, html.replace("</head>", `${androidBridge}\n</head>`));
 }
 console.log(`Prepared Android web assets at ${webRoot}`);

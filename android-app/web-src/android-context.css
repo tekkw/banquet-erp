@@ -1,0 +1,48 @@
+/* Applied only when android-context.js confirms the packaged Capacitor shell. */
+:root[data-venezia-app="true"] {
+  --mobile-bottom-nav-height: 0px !important;
+}
+
+:root[data-venezia-app="true"] .mobile-bottom-nav {
+  display: none !important;
+  min-height: 0 !important;
+  height: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
+
+:root[data-venezia-app="true"] body,
+:root[data-venezia-app="true"] .erp-shell,
+:root[data-venezia-app="true"] .erp-workspace,
+:root[data-venezia-app="true"] .erp-page,
+:root[data-venezia-app="true"] .mobile-erp-home,
+:root[data-venezia-app="true"] .mobile-event-orders {
+  max-width: 100% !important;
+  scroll-padding-bottom: 12px !important;
+}
+
+:root[data-venezia-app="true"] .erp-shell:not([data-active-page="ai"]),
+:root[data-venezia-app="true"] .mobile-erp-home,
+:root[data-venezia-app="true"] .mobile-event-orders,
+:root[data-venezia-app="true"] .operation-space-groups,
+:root[data-venezia-app="true"] .layout-library-panel {
+  padding-bottom: 12px !important;
+}
+
+:root[data-venezia-app="true"] .global-ai-launcher {
+  bottom: 12px !important;
+}
+
+@media (max-width: 768px) {
+  :root[data-venezia-app="true"] main.erp-shell[data-active-page="ai"] {
+    height: 100dvh !important;
+  }
+
+  :root[data-venezia-app="true"] main.erp-shell[data-active-page="ai"] .ai-page-header {
+    display: none !important;
+  }
+
+  :root[data-venezia-app="true"] main.erp-shell[data-active-page="ai"] .ai-page-chat-form {
+    margin-bottom: max(6px, env(safe-area-inset-bottom)) !important;
+  }
+}
