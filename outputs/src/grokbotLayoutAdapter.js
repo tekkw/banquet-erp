@@ -15,7 +15,8 @@
     const people = Number(input?.people);
     const parsedConditions = conditionsFromText(input?.description || input?.question, layoutType);
     if (parsedConditions?.unsupported) return {status:"UNSUPPORTED_CONDITION", message:"요청한 추가 조건은 현재 AI 연동에서 지원하지 않습니다."};
-    if (!hall || !layoutType || !Number.isInteger(people) || people < 1) return {status:"UNSUPPORTED_CONDITION", message:"지원하는 행사장, 배치 유형과 인원을 지정해주세요."};
+    const hasExplicitTables = layoutType === "round" && Number.isInteger(input?.conditions?.round?.tables) && input.conditions.round.tables > 0;
+    if (!hall || !layoutType || !Number.isInteger(people) || (people < 1 && !(people === 0 && hasExplicitTables))) return {status:"UNSUPPORTED_CONDITION", message:"지원하는 행사장, 배치 유형과 인원을 지정해주세요."};
     try { engine.getHall(hall); } catch { return {status:"UNSUPPORTED_CONDITION", message:"엔진에 등록되지 않은 행사장입니다."}; }
     const supported = {round:engine.hasRoundRules, ushape:engine.hasUShapeRules, oshape:engine.hasOShapeRules, tshape:engine.hasTShapeRules};
     if (supported[layoutType] && !supported[layoutType](hall)) return {status:"UNSUPPORTED_CONDITION", message:"해당 행사장에서 지원하지 않는 배치입니다."};
