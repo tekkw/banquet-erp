@@ -611,7 +611,7 @@
         const imageButton = document.createElement("button"); imageButton.type = "button"; imageButton.className = "ai-layout-image-button"; imageButton.setAttribute("aria-label", `${candidate.title} 도면 확대`);
         const image = document.createElement("img"); image.src = candidate.imageUrl; image.alt = `${candidate.title} 실시간 생성 배치도`; imageButton.append(image); imageButton.onclick = () => window.open(candidate.imageUrl, "_blank", "noopener");
         const body = document.createElement("div"); const title = document.createElement("strong"); title.textContent = `${candidate.title} · ${candidate.reason}`;
-        const summary = document.createElement("p"); summary.textContent = `${candidate.columns}열 × ${candidate.rows}줄 · 착석 ${candidate.tableCount}T · 1T ${candidate.seatsPerTable}석 · 총 ${candidate.totalSeats}석`;
+        const summary = document.createElement("p"); summary.textContent = window.BANQUET_ERP_GROKBOT.planSummary(candidate);
         const status = document.createElement("small"); status.textContent = "CALCULATED_UNVERIFIED · 임시 추천안 · 자동 저장 안 함";
         body.append(title, summary, status);
         const warnings = candidate.warnings || candidate.validation?.warnings || [];
