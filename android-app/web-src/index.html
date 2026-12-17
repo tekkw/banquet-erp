@@ -10,7 +10,8 @@
 <body>
   <header class="app-header">
     <div class="brand-mark" aria-hidden="true">VE</div>
-    <div><strong>베네치아 연회</strong><small id="screenLabel">운영보드</small></div>
+    <div class="app-title"><strong>베네치아 연회</strong><small id="screenLabel">운영보드</small></div>
+    <button type="button" id="settingsButton" class="icon-button" aria-label="앱 설정 열기"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1A1.7 1.7 0 0 0 9 4.6 1.7 1.7 0 0 0 10 3v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1z"/></svg></button>
   </header>
   <main class="app-content">
     <iframe id="appFrame" title="베네치아 연회 운영 화면" src="./web/board/index.html" allow="camera; microphone; clipboard-read; clipboard-write" referrerpolicy="same-origin"></iframe>
@@ -22,6 +23,30 @@
     <button type="button" data-route="upload"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8"/></svg><strong>이벤오더</strong></button>
     <button type="button" data-route="ai"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.4 4.1L17.5 8.5l-4.1 1.4L12 14l-1.4-4.1-4.1-1.4 4.1-1.4zM19 14l.8 2.2L22 17l-2.2.8L19 20l-.8-2.2L16 17l2.2-.8zM5 15l.8 2.2L8 18l-2.2.8L5 21l-.8-2.2L2 18l2.2-.8z"/></svg><strong>AI 비서</strong></button>
   </nav>
+  <div id="modalBackdrop" class="modal-backdrop" hidden></div>
+  <section id="settingsPanel" class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+    <header><div><small>ANDROID APP</small><h2 id="settingsTitle">앱 설정</h2></div><button id="settingsClose" class="icon-button" aria-label="닫기">×</button></header>
+    <dl class="version-grid">
+      <div><dt>현재 앱 버전</dt><dd id="currentVersion">확인 중</dd></div>
+      <div><dt>최신 앱 버전</dt><dd id="latestVersion">확인 전</dd></div>
+      <div><dt>레이아웃 엔진</dt><dd id="engineVersion">확인 중</dd></div>
+      <div><dt>배포 채널</dt><dd id="releaseChannel">확인 중</dd></div>
+    </dl>
+    <button type="button" id="manualUpdateCheck" class="primary-button">업데이트 확인</button>
+    <details><summary>업데이트 내역</summary><div id="releaseHistory" class="release-history">업데이트 확인 후 표시됩니다.</div></details>
+    <details><summary>개발 버전 정보</summary><div id="developmentInfo" class="development-info"></div></details>
+    <button type="button" id="logoutButton" class="text-button danger">로그아웃</button>
+  </section>
+  <section id="updateDialog" class="update-dialog" role="dialog" aria-modal="true" aria-labelledby="updateTitle" hidden>
+    <span class="update-badge">UPDATE</span><h2 id="updateTitle">새로운 업데이트</h2>
+    <div class="update-versions"><span id="dialogCurrentVersion"></span><b>→</b><strong id="dialogLatestVersion"></strong></div>
+    <dl><div><dt>업데이트 날짜</dt><dd id="dialogDate"></dd></div><div><dt>다운로드 용량</dt><dd id="dialogSize"></dd></div></dl>
+    <div id="dialogNotes" class="release-notes"></div>
+    <div id="downloadStatus" class="download-status" hidden><div><span id="downloadStatusText">다운로드 준비 중</span><b id="downloadPercent">0%</b></div><progress id="downloadProgress" max="100" value="0"></progress></div>
+    <p id="updateError" class="update-error" hidden></p>
+    <div class="dialog-actions"><button type="button" id="updateLater" class="secondary-button">나중에</button><button type="button" id="updateNow" class="primary-button">지금 업데이트</button></div>
+  </section>
+  <script src="./web/vendor/banquet-layout-engine/banquet-layout-engine.umd.js"></script>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

@@ -1,4 +1,5 @@
 const { App, Keyboard, StatusBar } = window.Capacitor?.Plugins || {};
+import { createAppUpdater } from "./appUpdater.js";
 
 const frame = document.querySelector("#appFrame");
 const loading = document.querySelector("#loading");
@@ -7,6 +8,7 @@ const buttons = [...document.querySelectorAll("[data-route]")];
 const labels = { board: "운영보드", calendar: "캘린더", upload: "이벤오더", ai: "AI 비서" };
 let activeRoute = "board";
 let erpReady = false;
+const updater = createAppUpdater({ frame });
 
 async function configureNativeChrome() {
   try {
@@ -60,6 +62,7 @@ frame.addEventListener("load", () => {
   erpReady = frame.src.includes("/web/index.html");
   if (erpReady) requestAnimationFrame(() => openErpPage(activeRoute));
   loading.classList.add("hidden");
+  updater.refreshEngineVersion();
 });
 
 App?.addListener("backButton", ({ canGoBack }) => {
@@ -77,3 +80,4 @@ window.addEventListener("message", (event) => {
 });
 
 configureNativeChrome();
+updater.initialize();
