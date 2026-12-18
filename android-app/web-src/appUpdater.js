@@ -3,6 +3,7 @@ const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const LAST_CHECK_KEY = "venezia.appUpdate.lastCheck.v1";
 const DEFERRED_KEY = "venezia.appUpdate.deferredVersion.v1";
+const UPDATE_SESSION_KEY = "venezia.appUpdate.authSession.v1";
 
 function element(id) { return document.getElementById(id); }
 function headers(extra = {}) { return { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, ...extra }; }
@@ -16,6 +17,7 @@ export function createAppUpdater({ frame }) {
   let history = [];
   let checking = false;
   let pendingInstallPermission = false;
+  let updateSession = null;
   const backdrop = element("modalBackdrop");
   const settings = element("settingsPanel");
   const dialog = element("updateDialog");
@@ -31,16 +33,40 @@ export function createAppUpdater({ frame }) {
     installed = await plugin.getInstalledInfo();
     element("currentVersion").textContent = `${installed.versionName} (${installed.versionCode})`;
     element("releaseChannel").textContent = installed.releaseChannel || "production";
-    element("developmentInfo").textContent = `패키지: ${installed.packageName}\nversionCode: ${installed.versionCode}\nAndroid API: ${installed.sdkInt}\n서명 SHA-256: ${installed.signingCertificateSha256}`;
+    element("developmentInfo").textContent = `패키지: ${installed.packageName}\nversionCode: ${installed.versionCode}\nAndroid API: ${installed.sdkInt}\n서명 SHA-256: ${installed.signingCertificateSha256}${updateSession?.user?.id ? `\n테스트 기기 ID: ${updateSession.user.id}` : ""}`;
     return installed;
   }
 
+  function storedSession() { try { return JSON.parse(localStorage.getItem(UPDATE_SESSION_KEY) || "null"); } catch { return null; } }
+  function saveSession(session) { updateSession = session; localStorage.setItem(UPDATE_SESSION_KEY, JSON.stringify(session)); }
+  async function ensureTestSession() {
+    if ((installed?.releaseChannel || "production") !== "test") return null;
+    let session = updateSession || storedSession();
+    if (session?.access_token && Number(session.expires_at || 0) * 1000 > Date.now() + 60000) { updateSession = session; return session; }
+    if (session?.refresh_token) {
+      const refresh = await fetch(`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`, { method: "POST", headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: session.refresh_token }) });
+      if (refresh.ok) { session = await refresh.json(); saveSession(session); return session; }
+    }
+    const signup = await fetch(`${SUPABASE_URL}/auth/v1/signup`, { method: "POST", headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" }, body: "{}" });
+    if (!signup.ok) throw new Error("테스트 기기 인증을 만들지 못했습니다. Supabase Anonymous Sign-In 설정을 확인해주세요.");
+    const body = await signup.json(); session = body.session || body;
+    if (!session?.access_token || !session?.user?.id) throw new Error("테스트 기기 인증 응답이 올바르지 않습니다.");
+    saveSession(session); return session;
+  }
+  function releaseHeaders(extra = {}) { const token = updateSession?.access_token || SUPABASE_ANON_KEY; return { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${token}`, ...extra }; }
+  async function requestTestAccess() {
+    if (!updateSession?.user?.id || installed.releaseChannel !== "test") return;
+    await fetch(`${SUPABASE_URL}/rest/v1/app_release_access_requests?on_conflict=user_id`, { method: "POST", headers: releaseHeaders({ "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" }), body: JSON.stringify({ user_id: updateSession.user.id, package_name: installed.packageName, device_label: `${installed.packageName} ${installed.versionName}`, status: "PENDING", requested_at: new Date().toISOString(), updated_at: new Date().toISOString() }) }).catch(() => null);
+  }
+
   async function fetchReleases() {
+    await ensureTestSession();
+    if (installed.releaseChannel === "test") await requestTestAccess();
     const channel = encodeURIComponent(installed.releaseChannel || "production");
     const packageName = encodeURIComponent(installed.packageName);
     const select = "id,package_name,version_code,version_name,engine_version,git_commit,release_notes,apk_storage_path,apk_size,apk_sha256,signing_certificate_sha256,release_channel,status,published_at,created_at,min_android_sdk";
     const url = `${SUPABASE_URL}/rest/v1/app_releases?select=${select}&platform=eq.android&package_name=eq.${packageName}&release_channel=eq.${channel}&status=eq.PUBLISHED&order=version_code.desc&limit=10`;
-    const response = await fetch(url, { headers: headers() });
+    const response = await fetch(url, { headers: releaseHeaders() });
     if (!response.ok) throw new Error("업데이트 서버에 연결하지 못했습니다.");
     history = await response.json();
     latest = history[0] || null;
@@ -84,7 +110,7 @@ export function createAppUpdater({ frame }) {
   async function signedUrl(storagePath) {
     const encoded = String(storagePath).split("/").map(encodeURIComponent).join("/");
     const response = await fetch(`${SUPABASE_URL}/storage/v1/object/sign/app-releases/${encoded}`, {
-      method: "POST", headers: headers({ "Content-Type": "application/json" }), body: JSON.stringify({ expiresIn: 300 })
+      method: "POST", headers: releaseHeaders({ "Content-Type": "application/json" }), body: JSON.stringify({ expiresIn: 300 })
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok || !body.signedURL) throw new Error("APK 다운로드 권한을 확인하지 못했습니다.");

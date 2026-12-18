@@ -55,3 +55,17 @@ npm run release:app -- --version=0.2.1 --code=5 --channel=test --notes='업데�
 - 변조 SHA, 다른 패키지/서명, 동일 또는 낮은 versionCode APK 차단 확인
 
 단말에서 직접 수행하지 않은 항목은 통과로 기록하지 않는다.
+
+## 테스트 기기 승인
+
+test 채널 APK는 최초 실행 시 Supabase Anonymous Auth 기기 ID를 만들고 `app_release_access_requests`에 승인 요청을 남긴다. 앱 설정의 개발 버전 정보에서 기기 ID를 확인한 뒤 관리자가 승인한다.
+
+```sql
+insert into public.app_release_testers(user_id, enabled, note)
+values ('앱에 표시된-기기-UUID', true, 'Android 업데이트 테스트')
+on conflict (user_id) do update set enabled = true, note = excluded.note, approved_at = now();
+update public.app_release_access_requests set status = 'APPROVED', updated_at = now()
+where user_id = '앱에 표시된-기기-UUID';
+```
+
+승인되지 않은 기기와 anon 요청은 test 릴리스 및 APK를 읽을 수 없다.
