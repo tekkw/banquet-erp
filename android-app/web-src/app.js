@@ -77,6 +77,7 @@ App?.addListener("backButton", ({ canGoBack }) => {
 window.addEventListener("message", (event) => {
   if (event.origin !== window.location.origin) return;
   if (event.data?.type === "venezia:navigate" && labels[event.data.route]) navigate(event.data.route);
+  if (event.data?.type === "venezia:image-viewer") document.body.classList.toggle("image-viewer-open", event.data.open === true);
 });
 
 configureNativeChrome();

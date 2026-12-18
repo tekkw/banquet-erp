@@ -1,6 +1,6 @@
 {
   "name": "venezia-banquet-android",
-  "version": "0.2.0",
+  "version": "0.2.2",
   "private": true,
   "description": "Venezia Banquet ERP Android wrapper",
   "scripts": {

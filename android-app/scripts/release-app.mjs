@@ -31,6 +31,7 @@ const runBatch = (file, commandArgs, cwd) => execFileSync("cmd.exe", ["/d", "/c"
 const captureBatch = (file, commandArgs, cwd) => execFileSync("cmd.exe", ["/d", "/c", file, ...commandArgs], { cwd, env, encoding: "utf8" }).trim();
 
 run(process.execPath, [resolve(repoRoot, "tests/grokbot-layout-integration.test.cjs")]);
+run(process.execPath, [resolve(repoRoot, "tests/common-image-viewer.browser.test.mjs")]);
 run(process.execPath, [resolve(appRoot, "scripts/prepare-web.mjs")]);
 run(process.execPath, [resolve(appRoot, "node_modules/@capacitor/cli/dist/index.js"), "sync", "android"], appRoot);
 runBatch(resolve(appRoot, "android/gradlew.bat"), [`-PappVersionName=${versionName}`, `-PappVersionCode=${versionCode}`, `-PappReleaseChannel=${channel}`, "assembleDebug"], resolve(appRoot, "android"));

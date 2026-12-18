@@ -21,6 +21,8 @@ body.keyboard-open { grid-template-rows: auto minmax(0, 1fr) 0; }
 .app-nav button strong { max-width: 100%; overflow: hidden; font-size: 11px; font-weight: 650; white-space: nowrap; text-overflow: ellipsis; }
 .app-nav button.active { color: #e1b94f; }
 body.keyboard-open .app-nav { visibility: hidden; min-height: 0; height: 0; padding: 0; border: 0; }
+body.image-viewer-open { grid-template-rows: 0 minmax(0,1fr) 0; }
+body.image-viewer-open .app-header, body.image-viewer-open .app-nav { visibility: hidden; height: 0; min-height: 0; padding: 0; border: 0; overflow: hidden; }
 .icon-button { width: 40px; height: 40px; display: grid; place-items: center; flex: none; padding: 0; color: #d3ab43; border: 1px solid rgba(211,171,67,.32); border-radius: 12px; background: rgba(255,255,255,.04); font-size: 24px; }
 .icon-button svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 30; background: rgba(2,10,18,.74); backdrop-filter: blur(3px); }

@@ -1,0 +1,21 @@
+.common-image-viewer { position: fixed; z-index: 2147483000; inset: 0; display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; width: 100vw; height: 100dvh; color: #f4f7fa; background: #02070d; overscroll-behavior: none; touch-action: none; }
+.common-image-viewer[hidden] { display: none !important; }
+.common-image-viewer > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: calc(8px + env(safe-area-inset-top)) 10px 8px; border-bottom: 1px solid #263747; background: #081a2b; }
+.common-image-viewer > header > div:first-child { display: grid; gap: 3px; min-width: 0; }
+.common-image-viewer > header strong,.common-image-viewer > header span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.common-image-viewer > header strong { font-size: 14px; }.common-image-viewer > header span { color: #b7c4cf; font-size: 11px; }
+.common-image-viewer-header-actions { display: flex; flex: none; gap: 6px; }
+.common-image-viewer button { min-width: 42px; min-height: 40px; padding: 7px 10px; color: #eaf0f5; border: 1px solid #40556a; border-radius: 10px; background: #10283d; font: inherit; font-size: 12px; }
+.common-image-viewer button:focus-visible { outline: 2px solid #e1b94f; outline-offset: 2px; }
+.common-image-viewer [data-viewer-close] { color: #f6cf68; font-size: 22px; }
+.common-image-viewer > nav { display: flex; gap: 7px; padding: 7px 10px; overflow-x: auto; background: #071522; }
+.common-image-viewer > nav button { min-height: 34px; white-space: nowrap; }.common-image-viewer > nav button.active { color: #081a2b; border-color: #e1b94f; background: #e1b94f; }
+.common-image-viewer-stage { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; }
+.common-image-viewer.is-zoomed .common-image-viewer-stage { cursor: grabbing; }
+.common-image-viewer-stage > img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center; will-change: transform; image-rendering: auto; -webkit-user-drag: none; }
+.common-image-viewer .viewer-step { position: absolute; top: 50%; width: 46px; height: 58px; padding: 0; transform: translateY(-50%); background: rgba(8,26,43,.82); font-size: 34px; }.common-image-viewer .viewer-step.previous { left: 8px; }.common-image-viewer .viewer-step.next { right: 8px; }
+.common-image-viewer > footer { display: flex; justify-content: center; gap: 7px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid #263747; background: #081a2b; }
+.common-image-viewer > footer span { display: grid; min-width: 54px; place-items: center; color: #e1b94f; font-size: 12px; }
+html.common-image-viewer-parent-open body { overflow: hidden !important; }
+@media (orientation: landscape) and (max-height: 600px) { .common-image-viewer > header { padding-top: max(5px,env(safe-area-inset-top)); padding-bottom: 5px; }.common-image-viewer > nav { position: absolute; z-index: 2; top: calc(54px + env(safe-area-inset-top)); left: 8px; max-width: 55vw; border-radius: 10px; background: rgba(7,21,34,.88); }.common-image-viewer > footer { padding-top: 5px; padding-bottom: max(5px,env(safe-area-inset-bottom)); } }
+@media (max-width: 520px) { .common-image-viewer-header-actions button:not([data-viewer-close]) { min-width: 38px; padding-inline: 7px; }.common-image-viewer > footer button { min-width: 38px; padding-inline: 7px; }.common-image-viewer .viewer-step { width: 40px; height: 52px; } }

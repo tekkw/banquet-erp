@@ -597,7 +597,7 @@
     function createLayoutGuidanceCard(card) {
       const wrap = document.createElement("article");
       wrap.className = "ai-layout-guidance-card";
-      if (card.imageUrl) { const imageButton = document.createElement("button"); imageButton.type = "button"; imageButton.className = "ai-layout-image-button"; imageButton.setAttribute("aria-label", `${card.title} 배치도 확대`); const image = document.createElement("img"); image.src = card.imageUrl; image.alt = `${card.title} 배치도`; imageButton.append(image); imageButton.onclick = () => window.open(card.imageUrl, "_blank", "noopener"); wrap.append(imageButton); }
+      if (card.imageUrl) { const imageButton = document.createElement("button"); imageButton.type = "button"; imageButton.className = "ai-layout-image-button"; imageButton.setAttribute("aria-label", `${card.title} 배치도 확대`); imageButton.dataset.commonImageViewer = card.imageUrl; imageButton.dataset.viewerTitle = card.title || "레이아웃"; imageButton.dataset.viewerVenue = card.venueLabel || card.venue || ""; imageButton.dataset.viewerLayoutType = card.layoutTypeLabel || card.layoutType || ""; imageButton.dataset.viewerTables = card.baseTableCount ?? card.tableCount ?? ""; imageButton.dataset.viewerSeats = card.totalSeats ?? ""; const image = document.createElement("img"); image.src = card.imageUrl; image.alt = `${card.title} 배치도`; imageButton.append(image); wrap.append(imageButton); }
       const body = document.createElement("div");
       const title = document.createElement("strong"); title.textContent = card.title;
       const summary = document.createElement("span"); summary.textContent = [card.columns && card.rows ? `${card.columns}열 × ${card.rows}줄` : "", card.baseTableCount != null ? `기본 ${card.baseTableCount}T` : "", card.extraTables ? `추가 착석 ${card.extraTables}T` : "", card.additionalTableCount ? `추가 ${card.additionalTableCount}T(용도 미확인)` : "", card.operationalTableCount ? `운영용 ${card.operationalTableCount}T 별도` : "", card.seatsPerTable ? `1T ${card.seatsPerTable}석` : "", card.totalSeats != null ? `총 ${card.totalSeats}석` : ""].filter(Boolean).join(" · ");
@@ -605,14 +605,15 @@
     }
 
     function createLiveLayoutCards(result) {
-      const wrap = document.createElement("section"); wrap.className = "ai-live-layout-cards";
-      (result.candidates || []).forEach((candidate) => {
+      const wrap = document.createElement("section"); wrap.className = "ai-live-layout-cards"; wrap.dataset.imageViewerGroup = "live-layout";
+      (result.candidates || []).forEach((candidate, candidateIndex) => {
         const card = document.createElement("article"); card.className = "ai-layout-guidance-card ai-live-layout-card";
         const imageButton = document.createElement("button"); imageButton.type = "button"; imageButton.className = "ai-layout-image-button"; imageButton.setAttribute("aria-label", `${candidate.title} 도면 확대`);
-        const image = document.createElement("img"); image.src = candidate.imageUrl; image.alt = `${candidate.title} 실시간 생성 배치도`; imageButton.append(image); imageButton.onclick = () => window.open(candidate.imageUrl, "_blank", "noopener");
+        imageButton.dataset.commonImageViewer = candidate.imageUrl; imageButton.dataset.viewerLabel = candidate.variant ? `${candidate.variant}안` : `${String.fromCharCode(65 + candidateIndex)}안`; imageButton.dataset.viewerTitle = candidate.title || "실시간 생성 배치도"; imageButton.dataset.viewerVenue = result.venueLabel || result.request?.venueLabel || result.request?.venue || ""; imageButton.dataset.viewerLayoutType = result.layoutTypeLabel || result.request?.layoutTypeLabel || result.request?.layoutType || ""; imageButton.dataset.viewerTables = candidate.tableCount ?? ""; imageButton.dataset.viewerSeats = candidate.totalSeats ?? "";
+        const image = document.createElement("img"); image.src = candidate.imageUrl; image.alt = `${candidate.title} 실시간 생성 배치도`; imageButton.append(image);
         const body = document.createElement("div"); const title = document.createElement("strong"); title.textContent = `${candidate.title} · ${candidate.reason}`;
         const summary = document.createElement("p"); summary.textContent = window.BANQUET_ERP_GROKBOT.planSummary(candidate);
-        const status = document.createElement("small"); status.textContent = "CALCULATED_UNVERIFIED · 임시 추천안 · 자동 저장 안 함";
+        const status = document.createElement("small"); status.textContent = "현장 검증 전 · 임시 추천안 · 자동 저장 안 함";
         body.append(title, summary, status);
         const warnings = candidate.warnings || candidate.validation?.warnings || [];
         if (warnings.length) { const note = document.createElement("p"); note.textContent = warnings.map(w => w.message || String(w)).join(" · "); body.append(note); }

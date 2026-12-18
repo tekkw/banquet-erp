@@ -1452,7 +1452,7 @@
       workspaceObjects = [...fixed, ...generated];
       workspaceActiveLayout = null;
       markWorkspaceDirty(); renderWorkspace();
-      appendLayoutAiTurn(text, plan.title + " 미리보기 · CALCULATED_UNVERIFIED");
+      appendLayoutAiTurn(text, plan.title + " 미리보기 · 현장 검증 전");
       renderLayoutAiPanel();
     }
     async function applyLayoutAiCommand(text) {

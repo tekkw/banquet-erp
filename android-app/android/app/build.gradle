@@ -1,7 +1,7 @@
 apply plugin: 'com.android.application'
 
-def configuredVersionCode = providers.gradleProperty("appVersionCode").getOrElse("4").toInteger()
-def configuredVersionName = providers.gradleProperty("appVersionName").getOrElse("0.2.0")
+def configuredVersionCode = providers.gradleProperty("appVersionCode").getOrElse("6").toInteger()
+def configuredVersionName = providers.gradleProperty("appVersionName").getOrElse("0.2.2")
 def configuredReleaseChannel = providers.gradleProperty("appReleaseChannel").getOrElse("production")
 
 android {

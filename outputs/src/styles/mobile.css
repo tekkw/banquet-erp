@@ -2195,6 +2195,10 @@
   main.erp-shell[data-active-page="ai"] .ai-layout-guidance-card { border-color: var(--mobile-border); background: var(--mobile-surface); }
   main.erp-shell[data-active-page="ai"] .ai-layout-guidance-card img { max-height: 210px; background: var(--mobile-surface-raised); }
   main.erp-shell[data-active-page="ai"] .ai-layout-guidance-card span { color: var(--mobile-text-secondary); }
+  main.erp-shell[data-active-page="ai"] .ai-layout-guidance-card strong { color: var(--mobile-text-primary) !important; }
+  main.erp-shell[data-active-page="ai"] .ai-layout-guidance-card p { color: var(--mobile-text-primary) !important; }
+  main.erp-shell[data-active-page="ai"] .ai-layout-guidance-card small,
+  main.erp-shell[data-active-page="ai"] .ai-layout-guidance-card span { color: var(--mobile-text-secondary) !important; }
 
   main.erp-shell[data-active-page="ai"] .ai-page-loading {
     display: flex;
