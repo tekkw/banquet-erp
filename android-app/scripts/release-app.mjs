@@ -62,7 +62,7 @@ await copyFile(apk, artifact);
 const manifest = { platform: "android", package_name: "com.venezia.banquet", version_code: versionCode, version_name: versionName,
   engine_version: engineVersion, git_commit: commit, release_notes: notes, apk_storage_path: storagePath,
   apk_size: size, apk_sha256: sha256, signing_certificate_sha256: signer, min_android_sdk: minAndroidSdk,
-  release_channel: channel, status: publish ? "PUBLISHED" : "DRAFT", published_at: publish ? new Date().toISOString() : null };
+  release_channel: channel, status: "DRAFT", published_at: null };
 await writeFile(resolve(artifactDir, `Venezia_Banquet_V${versionName}.json`), JSON.stringify(manifest, null, 2));
 
 if (publish) {
@@ -70,6 +70,7 @@ if (publish) {
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !serviceKey) throw new Error("게시에는 SUPABASE_URL과 SUPABASE_SERVICE_ROLE_KEY가 필요합니다.");
   const apiHeaders = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
+  const publishedManifest = { ...manifest, status: "PUBLISHED", published_at: new Date().toISOString() };
   const exists = await fetch(`${url}/rest/v1/app_releases?select=id&platform=eq.android&package_name=eq.com.venezia.banquet&release_channel=eq.${channel}&version_code=eq.${versionCode}`, { headers: apiHeaders });
   if (!exists.ok) throw new Error("기존 릴리스 확인에 실패했습니다.");
   if ((await exists.json()).length) throw new Error("동일 채널/versionCode 릴리스가 이미 존재합니다. 덮어쓰지 않습니다.");
@@ -77,11 +78,13 @@ if (publish) {
     method: "POST", headers: { ...apiHeaders, "Content-Type": "application/vnd.android.package-archive", "x-upsert": "false" }, body: bytes
   });
   if (!upload.ok) throw new Error(`APK 업로드 실패: ${upload.status}`);
-  const insert = await fetch(`${url}/rest/v1/app_releases`, { method: "POST", headers: { ...apiHeaders, "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(manifest) });
+  const insert = await fetch(`${url}/rest/v1/app_releases`, { method: "POST", headers: { ...apiHeaders, "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(publishedManifest) });
   if (!insert.ok) {
     await fetch(`${url}/storage/v1/object/app-releases/${storagePath.split("/").map(encodeURIComponent).join("/")}`, { method: "DELETE", headers: apiHeaders });
     throw new Error(`릴리스 등록 실패: ${insert.status}`);
   }
+  Object.assign(manifest, publishedManifest);
+  await writeFile(resolve(artifactDir, `Venezia_Banquet_V${versionName}.json`), JSON.stringify(manifest, null, 2));
 }
 
 console.log(JSON.stringify({ artifact, ...manifest }, null, 2));
