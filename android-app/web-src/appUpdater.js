@@ -22,6 +22,11 @@ export function createAppUpdater({ frame }) {
   const settings = element("settingsPanel");
   const dialog = element("updateDialog");
 
+  function renderDevelopmentInfo() {
+    if (!installed) return;
+    element("developmentInfo").textContent = `패키지: ${installed.packageName}\nversionCode: ${installed.versionCode}\nAndroid API: ${installed.sdkInt}\n서명 SHA-256: ${installed.signingCertificateSha256}${updateSession?.user?.id ? `\n테스트 기기 ID: ${updateSession.user.id}` : ""}`;
+  }
+
   function setModal(target, visible) {
     target.hidden = !visible;
     backdrop.hidden = !(visible || !settings.hidden || !dialog.hidden);
@@ -33,12 +38,12 @@ export function createAppUpdater({ frame }) {
     installed = await plugin.getInstalledInfo();
     element("currentVersion").textContent = `${installed.versionName} (${installed.versionCode})`;
     element("releaseChannel").textContent = installed.releaseChannel || "production";
-    element("developmentInfo").textContent = `패키지: ${installed.packageName}\nversionCode: ${installed.versionCode}\nAndroid API: ${installed.sdkInt}\n서명 SHA-256: ${installed.signingCertificateSha256}${updateSession?.user?.id ? `\n테스트 기기 ID: ${updateSession.user.id}` : ""}`;
+    renderDevelopmentInfo();
     return installed;
   }
 
   function storedSession() { try { return JSON.parse(localStorage.getItem(UPDATE_SESSION_KEY) || "null"); } catch { return null; } }
-  function saveSession(session) { updateSession = session; localStorage.setItem(UPDATE_SESSION_KEY, JSON.stringify(session)); }
+  function saveSession(session) { updateSession = session; localStorage.setItem(UPDATE_SESSION_KEY, JSON.stringify(session)); renderDevelopmentInfo(); }
   async function ensureTestSession() {
     if ((installed?.releaseChannel || "production") !== "test") return null;
     let session = updateSession || storedSession();
