@@ -7,7 +7,7 @@
 - 앱: 게시된 최신 버전을 조회하고 5분 Signed URL을 발급받는다.
 - Android `AppUpdater` 플러그인: 앱 전용 폴더에 다운로드하고 패키지명, versionCode, 파일 크기, APK SHA-256, 설치 앱과의 서명, 최소 Android SDK를 검증한 뒤 시스템 설치 화면만 연다.
 
-운영 채널은 현재 ERP의 로컬 로그인 구조와 호환되도록 anon 읽기를 허용한다. 테스트 채널은 Supabase Auth의 `app_metadata.android_release_channel=test` 권한이 있어야 조회 가능하다. 관리자 쓰기는 Supabase Auth의 `admin` 또는 `release_admin` 역할, 자동 배포는 로컬의 service role로만 수행한다. service role은 APK나 Git에 포함하지 않는다.
+운영 채널은 현재 ERP의 로컬 로그인 구조와 호환되도록 anon 읽기를 허용한다. 테스트 채널은 앱이 만든 Supabase 익명 사용자와 `app_release_testers` 승인 기록이 모두 있어야 조회 가능하다. 관리자 쓰기는 Supabase Auth의 `admin` 또는 `release_admin` 역할, 자동 배포는 로컬의 service role로만 수행한다. service role은 APK나 Git에 포함하지 않는다.
 
 ## 최초 설정
 
@@ -69,3 +69,13 @@ where user_id = '앱에 표시된-기기-UUID';
 ```
 
 승인되지 않은 기기와 anon 요청은 test 릴리스 및 APK를 읽을 수 없다.
+
+Supabase Auth에서 Anonymous Sign-In을 활성화해야 한다. 프로젝트가 사용량 제한 또는 spend cap으로 제한된 상태에서는 Auth, REST, Storage가 `402`를 반환하므로 게시와 단말 검증을 진행하지 않는다. 제한 해제 후 다음 순서로 검증한다.
+
+1. V0.2.2 test APK를 최초 1회 수동 설치하고 설정 화면을 연다.
+2. 표시된 테스트 기기 ID의 요청을 위 SQL로 승인한다.
+3. V0.2.2보다 높은 versionCode의 test 릴리스를 게시한다.
+4. 앱의 `업데이트 확인`에서 감지, Signed URL 다운로드, 진행률, 무결성·패키지·서명 검증, Android 설치 승인을 확인한다.
+5. 재실행 후 버전 증가와 로그인·설정·ERP 데이터 유지를 확인한다.
+6. 승인 전·승인 취소 후에는 test 릴리스 목록과 APK Signed URL이 모두 차단되는지 확인한다.
+7. 위 단말 검증이 끝나기 전에는 production 채널에 게시하지 않는다.
